@@ -945,16 +945,25 @@
       var argv = serverArgv(cfg);
       function report(kind, pkg, pinnedSpec, detail, noun) {
         var fixSnip = patchSpecInServer(cfg, pkg, pinnedSpec);
+        var isPipKind = kind === 'uvx' || kind === 'uv tool run' || kind === 'pipx run';
+        var fixNote;
+        if (kind === 'Docker') {
+          fixNote = 'Pin the exact tag you reviewed — or stronger, an immutable digest: image@sha256:<digest> (docker buildx imagetools inspect <image>). A moving tag is a moving target.';
+        } else if (isPipKind) {
+          fixNote = 'Pin the exact version you reviewed (e.g. `pip index versions ' + pkg.replace(/==.*$/, '') + '`), commit the lock, and upgrade deliberately after reading the diff.';
+        } else {
+          fixNote = 'Pin the exact version you reviewed (e.g. `npm view ' + pkg.replace(/@[\^~]?[\w.-]+$/, '') + ' version`), commit the lock, and upgrade deliberately after reading the diff.';
+        }
         add({
           rule: 'unpinned',
           severity: 'high',
           title: 'Unpinned ' + kind + ' ' + (noun || 'package') + ': ' + pkg,
           server: sv.name,
           parts: sv.basePath.concat(['args']),
-          evidence: kind + ' → ' + pkg + (pkg === pinnedSpec ? '' : '  ⇒  ' + pinnedSpec.replace(/1\.2\.3|&lt;commit-sha&gt;|<commit-sha>/, '<PIN>')),
+          evidence: kind + ' → ' + pkg + (pkg === pinnedSpec ? '' : '  ⇒  ' + pinnedSpec.replace(/1\.2\.3|<commit-sha>/, '<PIN>')),
           detail: detail + ' A release resolved at launch time is not the code you reviewed: a compromised maintainer account, a typosquatted package or a malicious new version runs with your user permissions and every env var you pass this server.',
           fix: fixSnip,
-          fixNote: 'Pin the exact version you reviewed (e.g. `npm view ' + pkg.replace(/@[\^~]?[\w.-]+$/, '') + ' version`), commit the lock, and upgrade deliberately after reading the diff. Digests (image@sha256:…) are the strongest pin.'
+          fixNote: fixNote
         });
       }
       var i = 0;
