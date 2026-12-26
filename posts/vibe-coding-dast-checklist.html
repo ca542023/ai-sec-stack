@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Vibe-Coding Security Checklist: 12 Pre-Deploy Checks for AI-Built Apps &amp; MCP Servers — AgentSec Stack</title>
+<meta name="description" content="A practical pre-deploy security checklist for apps built with Claude, Cursor, Lovable, Base44 and Supabase — plus MCP servers: headers, JS CVEs, Supabase RLS, redirect-hop SSRF, secret scans, DAST and when to buy a $99 pentest.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/vibe-coding-dast-checklist.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="The Vibe-Coding Security Checklist: 12 Pre-Deploy Checks for AI-Built Apps &amp; MCP Servers">
+<meta property="og:description" content="Header errors, JS library CVEs, Supabase RLS, redirect-hop SSRF, exposed keys and DAST — the checks that come before you ship.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/vibe-coding-dast-checklist.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The Vibe-Coding Security Checklist (Dec 2026)">
+<meta name="twitter:description" content="12 pre-deploy checks for AI-built apps and MCP servers.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "The Vibe-Coding Security Checklist: 12 Pre-Deploy Checks for AI-Built Apps & MCP Servers",
+  "datePublished": "2026-12-26",
+  "dateModified": "2026-12-26",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/vibe-coding-dast-checklist.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 03 // PRE-DEPLOY // 2026-12-26</p>
+      <h1>The Vibe-Coding Security Checklist: 12 Pre-Deploy Checks for AI-Built Apps &amp; MCP Servers</h1>
+      <p class="post-summary">
+        AI coding tools get an idea to a live app in an afternoon. The security review is usually the first thing
+        skipped — and the December 2026 CVE wave shows exactly what that leaves open: unauthenticated MCP bridges,
+        redirect-hop SSRF, exposed keys in client bundles and unprotected Supabase tables. Here is the checklist to run
+        before the next deploy, and the tools that cover each step.
+      </p>
+      <div class="post-meta">
+        <span>Published 2026-12-26</span>
+        <span>~10 min read</span>
+        <span>Checklist · DAST · MCP · Supabase</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="why">Why now: what December 2026 changed for vibe-coded stacks</h2>
+        <ul>
+          <li><strong>MCP bridges are a new attack surface.</strong> CVE-2026-159434 (OpenClaw mcporter, fixed 0.20.1) let any website call local MCP tools through DNS rebinding; CVE-2026-159632 (@yawlabs/fetch-mcp, fixed 0.7.1) skipped validation on literal-IP redirect hops; CVE-2026-151211 (Sylius MCP plugin, fixed 0.4.0) built its backend URL from the <code>Host</code> header. Full mechanics are in <a href="./mcp-security-cves-dec-2026.html">Field Note 01</a>.</li>
+          <li><strong>Per-component review is not enough.</strong> CrossCraft (arXiv:2612.41397) paired two vetted components from different carriers and broke a data boundary in 50.8% of runs. See <a href="./ai-agent-cross-carrier-attacks.html">Field Note 02</a>.</li>
+          <li><strong>Free scans got good.</strong> Decloak's free single-page scan covers 8 layers in about 15 seconds; Jikida's free tier includes one live-site pentest and one repo scan. There is no longer a cost excuse for shipping without a baseline check.</li>
+        </ul>
+
+        <div class="callout">
+          <h4>How to use this list</h4>
+          <p>Items 1–4 are <em>must</em> before any public deploy. Items 5–10 are the pre-release pass you can automate.
+          Items 11–12 are the proof: a scan on every deploy and a real external pentest before launch or audit.</p>
+        </div>
+
+        <h2 id="checklist">The 12 checks</h2>
+        <ul class="checklist">
+          <li id="c01">
+            <b>01 · Inventory the AI surface first.</b>
+            List every model endpoint, MCP server (stdio or HTTP), tool-calling agent, API key, service-role key and
+            webhook secret the app can reach. Mark which ones can read data, write data, send messages, spend money or
+            run shell commands. You cannot gate what you have not listed.
+          </li>
+          <li id="c02">
+            <b>02 · Lock down every local MCP bridge.</b>
+            Prefer stdio over HTTP. If you must expose an HTTP bridge, bind it to <code>127.0.0.1</code>, check
+            <code>Host</code> and <code>Origin</code> against an allowlist, and require authentication. Run
+            <code>mcporter --version</code> and upgrade to <code>mcporter@0.20.1</code>,
+            <code>@yawlabs/fetch-mcp@0.7.1</code> and Sylius MCP <code>0.4.0</code> where they apply. Remove servers
+            you no longer use (<code>mcporter config list</code>).
+          </li>
+          <li id="c03">
+            <b>03 · Make outbound fetch boring.</b>
+            Any tool that fetches URLs (a fetch MCP server, an image proxy, a web-preview endpoint) must block
+            loopback, RFC 1918, link-local, CGNAT, unique-local and cloud-metadata addresses — after DNS resolution,
+            normalising decimal/octal/hex IP forms, and <strong>re-validating on every redirect hop</strong>. Allowlist
+            domains for image downloads; never fetch whatever URL a remote API response names.
+          </li>
+          <li id="c04">
+            <b>04 · Never build a backend URL from the Host header.</b>
+            <code>Host</code> and <code>X-Forwarded-Host</code> select a route, not a destination. Read base URLs from
+            server-side config (CVE-2026-151211 is exactly this bug in a Symfony plugin). Ignore
+            <code>X-Forwarded-Host</code> unless it arrives from a trusted proxy you configured.
+          </li>
+          <li id="c05">
+            <b>05 · Get secrets out of the client bundle and the repo.</b>
+            Scan production JavaScript bundles for API keys, Supabase <code>service_role</code> tokens and third-party
+            secrets; scan the GitHub repo for committed <code>.env</code> files and keys. Anything shipped to the
+            browser is public, even if it is minified. Rotate anything that was ever exposed.
+          </li>
+          <li id="c06">
+            <b>06 · Check the vibe-coded backend defaults.</b>
+            For Supabase: Row Level Security on <em>every</em> table (an anon key plus RLS off = public database),
+            storage buckets, auth redirect URLs and exposed RPC functions. For Lovable / Base44 / similar builders:
+            check the generated platform configuration and public env vars. Decloak's free scan includes a dedicated
+            vibe-coded platform check for exactly these.
+          </li>
+          <li id="c07">
+            <b>07 · Security headers, TLS and DNS posture.</b>
+            CSP, HSTS, CORS allowlist, cookie flags (<code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code>),
+            referrer policy, SPF/DKIM/DMARC, DNSSEC, certificate chain, and subdomain-takeover (dangling CNAME) checks.
+            Decloak's 8-layer scan reports these on a single page in about 15 seconds.
+          </li>
+          <li id="c08">
+            <b>08 · Check JavaScript libraries and server software against CVE databases.</b>
+            Every front-end library identified on the page can be matched against Retire.js and the OSV database, and
+            server software disclosed in response headers (Apache, nginx, IIS, PHP and more) against the NVD. Remove
+            stale CDN pins; upgrade or vendor what you cannot update.
+          </li>
+          <li id="c09">
+            <b>09 · Walk the auth and access-control paths yourself.</b>
+            Try every route and API endpoint without a session: admin pages, export endpoints, object IDs (IDOR/BOLA),
+            webhooks without signatures, and unauthenticated write endpoints. Ask the AI tool to generate the request
+            list from the codebase, then verify by hand.
+          </li>
+          <li id="c10">
+            <b>10 · Put a runtime gate in front of agent tool calls.</b>
+            Limit each agent to the tools it needs; require approval for writes, sends, deletes and shell commands;
+            keep secrets out of prompts; fail closed on parse errors and timeouts. A local runtime policy layer such as
+            HOL Guard evaluates supported tool calls before execution (allow / ask / block) and keeps receipts — free
+            and open source on the developer machine.
+          </li>
+          <li id="c11">
+            <b>11 · Run a free surface scan on every deploy.</b>
+            Decloak's free single-page scan (8 layers, ~15 s, no account) catches headers, JS CVEs, tag managers,
+            third-party domains and platform misconfigurations; paid plans (from about $39/mo per third-party pricing
+            listings, Dec 2026) add AI agent investigation, scheduled scans and PDF evidence. Jikida's free tier covers
+            one site, one live-site pentest and one repo scan, and its CLI, MCP server and agent skill can run the same
+            checks inside Claude Code, Cursor and Windsurf.
+          </li>
+          <li id="c12">
+            <b>12 · Prove it with an external pentest before launch or audit.</b>
+            TurboPentest runs 14 recon tools plus 4–20 AI agents (by tier) and returns a report with proof-of-concept,
+            remediation and a signed third-party attestation letter — in hours, from $99 (Audit-Ready: 4 agents, up
+            to 4 agent-hours, 1 target; Threat-Hunt $299; Adversarial-Depth $699). Use the retest commands after fixing
+            to confirm each finding is actually closed.
+          </li>
+        </ul>
+
+        <h2 id="mapping">Which tool covers which check (Dec 2026)</h2>
+        <table>
+          <thead>
+            <tr><th>Check</th><th>Free option</th><th>Paid upgrade</th><th>Best tool on the list</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>02 · MCP bridge lock-down</td><td>HOL Guard local runtime (open source)</td><td>Cloud from $8/mo</td><td><a href="https://hol.org/guard" target="_blank" rel="noopener noreferrer" data-tool="hol-guard">HOL Guard</a></td></tr>
+            <tr><td>05 · Secrets in repo / bundle</td><td>Jikida free repo scan · Decloak JS scan</td><td>Jikida Basic from $15/mo billed yearly</td><td><a href="https://jikida.io" target="_blank" rel="noopener noreferrer" data-tool="jikida">Jikida.io</a></td></tr>
+            <tr><td>06–07 · Platform misconfig, headers, TLS/DNS</td><td>Decloak free 8-layer scan (~15 s)</td><td>Starter from ~$39/mo; Enterprise adds DAST</td><td><a href="https://decloak.dev" target="_blank" rel="noopener noreferrer" data-tool="decloak">Decloak</a></td></tr>
+            <tr><td>08 · Library &amp; server CVEs</td><td>Decloak JS CVE (Retire.js + OSV) and NVD server checks</td><td>Decloak paid scans</td><td><a href="https://decloak.dev" target="_blank" rel="noopener noreferrer" data-tool="decloak">Decloak</a></td></tr>
+            <tr><td>10 · Agent runtime gate</td><td>HOL Guard local runtime + receipts</td><td>Cloud from $8/mo</td><td><a href="https://hol.org/guard" target="_blank" rel="noopener noreferrer" data-tool="hol-guard">HOL Guard</a></td></tr>
+            <tr><td>12 · External pentest</td><td>Jikida free tier: 1 live-site pentest (once)</td><td>TurboPentest $99 / $299 / $699; $99/mo re-run</td><td><a href="https://turbopentest.com" target="_blank" rel="noopener noreferrer" data-tool="turbopentest">TurboPentest</a></td></tr>
+            <tr><td>Accounts &amp; recovery email</td><td>Proton Free (1 GB, 1 VPN device)</td><td>Mail Plus from $3.99/mo (annual) · Unlimited $9.99/mo first year</td><td><a href="https://proton.me" target="_blank" rel="noopener noreferrer" data-tool="proton">Proton</a></td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="gate">Copy-paste pre-deploy gate</h2>
+        <pre><code># .github/workflows or a local pre-push script — the minimum gate
+1. secret scan (repo + built client bundle)            → fail on any hit
+2. library CVE scan (Retire.js + OSV)                   → fail on critical/high
+3. header grade (CSP, HSTS, CORS, cookie flags)          → fail on missing HSTS/CSP
+4. Supabase RLS check: every public table has RLS on     → fail if any table is open
+5. auth walk: all routes without a session               → expect 401/403/redirect
+6. MCP servers: version pins (mcporter ≥ 0.20.1,
+   fetch-mcp ≥ 0.7.1, Sylius MCP ≥ 0.4.0), bind 127.0.0.1,
+   Host/Origin allowlist                                 → fail on mismatch
+7. external URL fetch: 302 → 127.0.0.1 / 169.254.169.254 → expect block
+8. free surface scan (Decloak single page / Jikida)      → attach report to PR
+9. before launch: TurboPentest $99+ report + retest       → file the attestation letter</code></pre>
+
+        <h2 id="mcp">MCP-specific notes for vibe-coded agents</h2>
+        <ul>
+          <li><strong>Tool descriptions are untrusted text.</strong> An MCP server you found in a registry is third-party code in your agent's context. Pin versions, read the source or at least the advisory history, and prefer servers that pass a scanner.</li>
+          <li><strong>Keep the bridge local and authenticated.</strong> <code>Origin</code> validation, loopback binding and authentication are the spec's own transport safeguards — not optional hardening.</li>
+          <li><strong>Do not let agents write files or call shell tools from a remote web page's instruction.</strong> Put a policy layer before the call: allow, ask or block, and a receipt for every decision.</li>
+          <li><strong>Re-test after every upgrade.</strong> This week's three CVEs were all fixed by a patch release — and all three were shipped long before anyone noticed.</li>
+        </ul>
+
+        <div class="cta-box">
+          <h4>Run the free scan first — then decide if you need more</h4>
+          <p>Decloak's single-page scan takes about 15 seconds and needs no account. Jikida's free tier adds a repo scan
+          and one live-site pentest. When you need a report for an auditor or customer, TurboPentest starts at $99 and
+          returns in hours.</p>
+          <div class="cta-actions">
+            <a class="btn btn-primary btn-small" href="https://decloak.dev" target="_blank" rel="noopener noreferrer" data-tool="decloak">Free scan on Decloak ↗</a>
+            <a class="btn btn-small" href="https://jikida.io" target="_blank" rel="noopener noreferrer" data-tool="jikida">Jikida free tier ↗</a>
+            <a class="btn btn-small" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer" data-tool="turbopentest">TurboPentest from $99 ↗</a>
+          </div>
+        </div>
+        <p class="muted" style="font-size:.78rem">
+          Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a
+          commission at no extra cost to you. Opinions and technical notes are independent.
+        </p>
+
+        <h2 id="sources">Sources &amp; verification notes</h2>
+        <ol class="refs">
+          <li>Decloak — product page and feature list (checked 2026-12-26): <a href="https://decloak.dev" target="_blank" rel="noopener noreferrer">decloak.dev</a>. Paid plan starting price from third-party listings (Capterra, Dec 2026: Starter $39/mo, Pro $105/mo, Enterprise $130/mo) — confirm on the vendor's checkout.</li>
+          <li>Jikida.io — features, pricing and GitHub repository (checked 2026-12-26): <a href="https://jikida.io/features" target="_blank" rel="noopener noreferrer">jikida.io/features</a> · <a href="https://jikida.io/pricing" target="_blank" rel="noopener noreferrer">pricing</a> · <a href="https://github.com/uneslam/jikida" target="_blank" rel="noopener noreferrer">github.com/uneslam/jikida</a>.</li>
+          <li>TurboPentest — pricing and how-it-works (checked 2026-12-26): <a href="https://turbopentest.com/pricing" target="_blank" rel="noopener noreferrer">turbopentest.com/pricing</a> · <a href="https://turbopentest.com/how-it-works" target="_blank" rel="noopener noreferrer">how it works</a>.</li>
+          <li>HOL Guard — product, pricing and "What is HOL Guard" (checked 2026-12-26): <a href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">hol.org/guard</a> · <a href="https://hol.org/guard/pricing" target="_blank" rel="noopener noreferrer">pricing</a> · <a href="https://hol.org/blog/what-is-hol-guard" target="_blank" rel="noopener noreferrer">hol.org/blog</a>.</li>
+          <li>Proton — pricing (checked 2026-12-26): <a href="https://proton.me/pricing" target="_blank" rel="noopener noreferrer">proton.me/pricing</a>.</li>
+          <li>CVEs: <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-159434" target="_blank" rel="noopener noreferrer">CVE-2026-159434</a> · <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-159632" target="_blank" rel="noopener noreferrer">CVE-2026-159632</a> · <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-151211" target="_blank" rel="noopener noreferrer">CVE-2026-151211</a> · CrossCraft <a href="https://arxiv.org/abs/2612.41397" target="_blank" rel="noopener noreferrer">arXiv:2612.41397</a>.</li>
+        </ol>
+
+        <nav class="post-footer-nav" aria-label="Field note navigation">
+          <a href="./ai-agent-cross-carrier-attacks.html">← Previous: Cross-carrier agent attacks</a>
+          <a href="../index.html#tools">Top 5 tools →</a>
+        </nav>
+      </article>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h4>In this note</h4>
+        <ol>
+          <li><a href="#why">Why now</a></li>
+          <li><a href="#checklist">The 12 checks</a></li>
+          <li><a href="#mapping">Tool mapping</a></li>
+          <li><a href="#gate">Pre-deploy gate</a></li>
+          <li><a href="#mcp">MCP notes</a></li>
+          <li><a href="#sources">Sources</a></li>
+        </ol>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2026-12-26</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>

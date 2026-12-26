@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentSec Stack — AI Agent, MCP &amp; DevSecOps Security Benchmarks</title>
+<meta name="description" content="Independent benchmarks and field notes on AI agent, MCP and DevSecOps security. A verified December 2026 comparison of five security and AI pentesting tools, a live risk &amp; cost estimator, and three deep technical briefs.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/">
+<meta name="theme-color" content="#07080a">
+<meta name="author" content="AgentSec Stack">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="AgentSec Stack — AI Agent, MCP &amp; DevSecOps Security">
+<meta property="og:description" content="Independent benchmarks &amp; field notes on AI agent, MCP &amp; DevSecOps security. Top 5 tools compared (Dec 2026), a live risk estimator, and 3 field notes.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AgentSec Stack — AI Agent, MCP &amp; DevSecOps Security">
+<meta name="twitter:description" content="Top 5 security &amp; AI pentesting tools compared (Dec 2026), a live risk estimator, and 3 verified technical briefs.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://ca542023.github.io/ai-sec-stack/#website",
+      "url": "https://ca542023.github.io/ai-sec-stack/",
+      "name": "AgentSec Stack",
+      "description": "Independent Benchmarks & Field Notes on AI Agent, MCP & DevSecOps Security",
+      "inLanguage": "en",
+      "dateModified": "2026-12-26"
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://ca542023.github.io/ai-sec-stack/#tools",
+      "name": "Top 5 Security & AI Pentesting Tools — December 2026",
+      "itemListOrder": "https://schema.org/ItemListOrderAscending",
+      "numberOfItems": 5,
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "HOL Guard", "url": "https://hol.org/guard" },
+        { "@type": "ListItem", "position": 2, "name": "TurboPentest", "url": "https://turbopentest.com" },
+        { "@type": "ListItem", "position": 3, "name": "Decloak", "url": "https://decloak.dev" },
+        { "@type": "ListItem", "position": 4, "name": "Jikida.io", "url": "https://jikida.io" },
+        { "@type": "ListItem", "position": 5, "name": "Proton", "url": "https://proton.me" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="#tools" aria-current="page">Tools</a>
+      <a href="#estimator">Risk Estimator</a>
+      <a href="#notes">Field Notes</a>
+      <a href="#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-topline">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span>&nbsp; FIELD NOTES // ISSUE 01 // 2026-12-26</p>
+        <p class="eyebrow" style="color:var(--muted)">DEC 2026 THREAT SNAPSHOT</p>
+      </div>
+      <h1>
+        AgentSec Stack
+        <span class="thin">Independent Benchmarks &amp; Field Notes on AI Agent, MCP &amp; DevSecOps Security</span>
+      </h1>
+      <p class="lede">
+        A working security engineer's notebook for the agent era. Every claim here is checked against primary
+        sources — NVD, GitHub Security Advisories, arXiv, vendor pricing pages — and dated. This week: three MCP
+        CVEs, cross-carrier agent attacks, and the five tools worth your budget for December 2026.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#tools">Compare the top 5 ↓</a>
+        <a class="btn" href="#estimator">Run the risk estimator</a>
+        <a class="btn" href="#notes">Read the field notes</a>
+      </div>
+      <div class="stats" role="list" aria-label="Site snapshot">
+        <div class="stat" role="listitem"><b>3</b><span>CVEs briefed<br>this week</span></div>
+        <div class="stat" role="listitem"><b>5</b><span>Tools compared<br>Dec 2026</span></div>
+        <div class="stat" role="listitem"><b>30M+</b><span>Agent actions in<br>DeepMind field data</span></div>
+        <div class="stat" role="listitem"><b>0</b><span>Sponsored<br>verdicts</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 01 TOOLS -->
+  <section class="section" id="tools" aria-labelledby="tools-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">01 // Tool Index</p>
+        <h2 id="tools-title">Top 5 security &amp; AI pentesting tools — December 2026</h2>
+        <p class="sub">
+          Picked against what actually broke this month: MCP SSRF and DNS-rebinding bugs, cross-carrier agent
+          attacks, stolen long-term memory permissions, and AI-built apps shipping without a security review.
+          Each row states who it fits, what it costs today, and why it made the cut.
+        </p>
+      </div>
+
+      <div class="disclosure" role="note" aria-label="Affiliate disclosure">
+        <div>
+          <strong>Disclosure</strong><br>
+          Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a
+          commission at no extra cost to you. Opinions and technical notes are independent.
+        </div>
+        <span class="mode" data-link-mode>Loading link config…</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="compare" aria-describedby="table-note">
+          <caption class="hide">Top 5 security and AI pentesting tools compared, December 2026</caption>
+          <thead>
+            <tr>
+              <th scope="col"># / Tool</th>
+              <th scope="col">Category</th>
+              <th scope="col">Best for</th>
+              <th scope="col">Price (Dec 2026)</th>
+              <th scope="col">Why it's on the list</th>
+              <th scope="col">Link</th>
+            </tr>
+          </thead>
+          <tbody id="tool-table-body">
+            <!-- Rendered from links.json by assets/app.js; noscript fallback below -->
+          </tbody>
+        </table>
+      </div>
+
+      <noscript>
+        <div class="disclosure" style="margin-top:16px">
+          <div>
+            <strong>JavaScript is off</strong><br>
+            The live table is rendered from <code>links.json</code>. Direct official links:
+            <a href="https://hol.org/guard">HOL Guard</a> ·
+            <a href="https://turbopentest.com">TurboPentest</a> ·
+            <a href="https://decloak.dev">Decloak</a> ·
+            <a href="https://jikida.io">Jikida.io</a> ·
+            <a href="https://proton.me">Proton</a>.
+          </div>
+        </div>
+      </noscript>
+
+      <p class="update-note" id="table-note">
+        <span data-links-updated="auto">Config source: links.json · verified 2026-12-26</span>. Prices are published
+        starting prices checked 2026-12-26; vendor capability claims come from each product's own documentation.
+        Commission terms are never shown on this site.
+      </p>
+    </div>
+  </section>
+
+  <!-- 02 ESTIMATOR -->
+  <section class="section" id="estimator" aria-labelledby="estimator-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">02 // Risk &amp; Cost Estimator</p>
+        <h2 id="estimator-title">What does your stack actually need?</h2>
+        <p class="sub">
+          Tick the surfaces you run and the team you have. The estimator scores your exposure, maps it to the five
+          tools above, and estimates the starting cost and manual hours replaced. Runs entirely in your browser —
+          nothing is sent anywhere.
+        </p>
+      </div>
+
+      <div class="estimator-grid">
+        <form class="panel" id="estimator-form" autocomplete="off">
+          <fieldset class="risk-set">
+            <legend>Select what you run</legend>
+            <div class="check-grid">
+              <label class="check" for="risk-mcp">
+                <input type="checkbox" id="risk-mcp" name="risk" value="mcp" checked>
+                <span class="check-label"><b>MCP servers</b><span>MCP servers in use (stdio or HTTP bridge)</span></span>
+              </label>
+              <label class="check" for="risk-agents">
+                <input type="checkbox" id="risk-agents" name="risk" value="agents" checked>
+                <span class="check-label"><b>Tool-calling agents</b><span>Agents that run shell, file or network tools</span></span>
+              </label>
+              <label class="check" for="risk-web">
+                <input type="checkbox" id="risk-web" name="risk" value="web" checked>
+                <span class="check-label"><b>Public web app / API</b><span>Customer-facing site, SaaS or API</span></span>
+              </label>
+              <label class="check" for="risk-vibe">
+                <input type="checkbox" id="risk-vibe" name="risk" value="vibe">
+                <span class="check-label"><b>AI-built app</b><span>Mostly written with Claude, Cursor, Lovable &amp; co.</span></span>
+              </label>
+              <label class="check" for="risk-pii">
+                <input type="checkbox" id="risk-pii" name="risk" value="pii">
+                <span class="check-label"><b>Customer PII / auth</b><span>Handles personal data, logins or payments</span></span>
+              </label>
+              <label class="check" for="risk-repos">
+                <input type="checkbox" id="risk-repos" name="risk" value="repos">
+                <span class="check-label"><b>Public repos / packages</b><span>Open-source repos, skills or shared packages</span></span>
+              </label>
+              <label class="check" for="risk-privacy">
+                <input type="checkbox" id="risk-privacy" name="risk" value="privacy">
+                <span class="check-label"><b>Email &amp; personal accounts</b><span>Business email, passwords and recovery on third-party tools</span></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="select-row">
+            <label for="team-size">Team size</label>
+            <select id="team-size" name="team">
+              <option value="solo">Just me</option>
+              <option value="small" selected>2–5 people</option>
+              <option value="mid">6–20 people</option>
+              <option value="large">20+ people</option>
+            </select>
+          </div>
+
+          <div class="estimator-actions">
+            <button class="btn btn-small" type="button" id="estimator-reset">Reset to defaults</button>
+            <span class="mono dim" style="font-size:.7rem">Live — updates as you type</span>
+          </div>
+        </form>
+
+        <div class="result" id="estimator-result" aria-live="polite">
+          <div class="result-top">
+            <div>
+              <p class="eyebrow" style="color:var(--muted)">Risk exposure</p>
+              <div><span class="score-value" id="est-score">0</span> <span class="score-max">/ 100</span></div>
+            </div>
+            <span class="score-level level-none" id="est-level">No inputs yet</span>
+          </div>
+          <div class="meter" role="img" aria-label="Risk score meter">
+            <i id="est-bar"></i>
+          </div>
+          <div class="meter-scale" aria-hidden="true"><span>0 LOW</span><span>25</span><span>50</span><span>75</span><span>100 CRITICAL</span></div>
+
+          <h3>Risk drivers</h3>
+          <ul class="drivers" id="est-drivers"></ul>
+
+          <h3>Recommended stack</h3>
+          <div class="rec-list" id="est-recs"></div>
+
+          <div class="summary-grid">
+            <div><b id="est-monthly">$0</b><span>Est. paid-tier cost</span></div>
+            <div><b id="est-hours">≈ 0 h/mo</b><span>Manual hours replaced</span></div>
+            <div><b>5 / 5</b><span>Tools with a free entry</span></div>
+          </div>
+
+          <p class="muted" id="est-note" style="font-size:.8rem;margin:12px 0 0"></p>
+
+          <div class="assumptions">
+            <strong>Estimator assumptions (illustrative, not a quote)</strong>
+            <ul>
+              <li>Manual checking time replaced: 1.5–3 h/month per selected surface, scaled ×1.15–1.5 for larger teams. This is a modeling assumption, not a measured result.</li>
+              <li>TurboPentest reports arrive in hours vs. a typical 2–4 week manual pentest cycle (vendor-stated).</li>
+              <li>Decloak's free single-page scan runs in under 15 seconds (vendor-stated); Jikida's free tier includes one live-site pentest and one repo scan.</li>
+              <li>Costs use published starting prices checked 2026-12-26 (HOL Guard, TurboPentest, Decloak, Jikida, Proton). Taxes, extra seats and usage are extra.</li>
+              <li>Risk weights are editorial priorities — not a compliance score or financial advice.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 FIELD NOTES -->
+  <section class="section" id="notes" aria-labelledby="notes-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">03 // Field Notes</p>
+        <h2 id="notes-title">Deep technical briefs — verified against primary sources</h2>
+        <p class="sub">
+          Three long-form notes from the December 2026 news cycle. Each one links straight to the CVE record,
+          advisory or paper it cites, so you can check every number yourself.
+        </p>
+      </div>
+
+      <div class="article-grid">
+        <a class="article-card" href="./posts/mcp-security-cves-dec-2026.html">
+          <div class="kicker"><span class="num">NOTE 01</span><span>2026-12-26 · 11 min</span></div>
+          <h3>Three MCP CVEs in One Week: DNS Rebinding, Literal-IP Redirect SSRF and Host-Header SSRF</h3>
+          <p>CVE-2026-159434 (OpenClaw mcporter), CVE-2026-159632 (@yawlabs/fetch-mcp) and CVE-2026-151211 (Sylius MCP) — what each one breaks, the patch matrix, and a runtime policy layer that cuts the blast radius.</p>
+          <span class="read">Read the field note →</span>
+        </a>
+        <a class="article-card" href="./posts/ai-agent-cross-carrier-attacks.html">
+          <div class="kicker"><span class="num">NOTE 02</span><span>2026-12-26 · 12 min</span></div>
+          <h3>Cross-Carrier Agent Attacks &amp; Permission Laundering in Memory</h3>
+          <p>CrossCraft hits a 50.8% success rate by combining two components that each pass review. ATLAS-Scope turns memory into argument-level authorization receipts. And DeepMind's oversight agent settles 65.5% of decisions in code, not an LLM.</p>
+          <span class="read">Read the field note →</span>
+        </a>
+        <a class="article-card" href="./posts/vibe-coding-dast-checklist.html">
+          <div class="kicker"><span class="num">NOTE 03</span><span>2026-12-26 · 10 min</span></div>
+          <h3>The Vibe-Coding Security Checklist: 12 Pre-Deploy Checks for AI-Built Apps &amp; MCP Servers</h3>
+          <p>A practical checklist you can run before the next deploy — headers, JS library CVEs, Supabase RLS, redirect-hop SSRF, secret scans, DAST and an external pentest when it is time to prove it.</p>
+          <span class="read">Read the field note →</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 ABOUT -->
+  <section class="section" id="about" aria-labelledby="about-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">04 // Method &amp; Disclosure</p>
+        <h2 id="about-title">How this list is made</h2>
+      </div>
+      <div class="two-col">
+        <div class="panel">
+          <h3>Editorial rules</h3>
+          <ul>
+            <li><strong>Primary sources only.</strong> Every CVE, version range and benchmark number links to the NVD record, GitHub advisory, arXiv paper or vendor page it came from.</li>
+            <li><strong>Dated facts.</strong> Prices and product capabilities are checked on the date shown and labelled as vendor-stated when they come from the vendor.</li>
+            <li><strong>No sponsored verdicts.</strong> A tool earns its row by fitting the month's threat picture. Affiliate availability never changes rank, wording or inclusion.</li>
+            <li><strong>No income promises.</strong> The estimator's cost and hours figures are labelled assumptions, not guarantees.</li>
+            <li><strong>No employer information.</strong> Nothing here refers to any employer, client or internal system. Opinions are the author's own.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Affiliate configuration</h3>
+          <p class="muted">
+            Outbound tool links are managed from a single <code>links.json</code> file. When an approved referral URL is
+            added to <code>affiliate_url</code>, the link switches to that URL and carries
+            <code>rel="sponsored noopener noreferrer"</code> plus a visible "affiliate" flag. Commission terms are
+            never rendered on the public site.
+          </p>
+          <p class="muted">
+            The full config is public in the repository:
+            <a href="https://github.com/ca542023/ai-sec-stack/blob/main/links.json" target="_blank" rel="noopener noreferrer">links.json on GitHub ↗</a>
+          </p>
+          <p class="mono dim" style="font-size:.7rem">Last verified: 2026-12-26 · Corrections via GitHub issues</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>
+          Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a
+          commission at no extra cost to you. Opinions and technical notes are independent.
+        </p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="#tools">Top 5 tools</a></li>
+          <li><a href="#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="#notes">Field notes</a></li>
+          <li><a href="#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./posts/mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./posts/ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./posts/vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Sitemap · robots.txt · links.json</span>
+    </div>
+  </div>
+</footer>
+
+<script src="./assets/app.js" data-links="./links.json" defer></script>
+</body>
+</html>

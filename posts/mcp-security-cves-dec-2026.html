@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three MCP CVEs in One Week (Dec 2026): DNS Rebinding, Redirect SSRF, Host-Header SSRF — AgentSec Stack</title>
+<meta name="description" content="CVE-2026-159434 (OpenClaw mcporter), CVE-2026-159632 (@yawlabs/fetch-mcp) and CVE-2026-151211 (Sylius MCP) in one week: mechanics, patch matrix, runtime policy-layer mitigations and a test checklist.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/mcp-security-cves-dec-2026.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="Three MCP CVEs in One Week: DNS Rebinding, Literal-IP Redirect SSRF and Host-Header SSRF">
+<meta property="og:description" content="What CVE-2026-159434, CVE-2026-159632 and CVE-2026-151211 break, the exact fixed versions, and a runtime policy layer that cuts the blast radius.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/mcp-security-cves-dec-2026.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Three MCP CVEs in One Week (Dec 2026)">
+<meta name="twitter:description" content="DNS rebinding, literal-IP redirect SSRF and Host-header SSRF in MCP servers — mechanics, patches and a test checklist.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Three MCP CVEs in One Week: DNS Rebinding, Literal-IP Redirect SSRF and Host-Header SSRF",
+  "datePublished": "2026-12-26",
+  "dateModified": "2026-12-26",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/mcp-security-cves-dec-2026.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 01 // MCP SECURITY // 2026-12-26</p>
+      <h1>Three MCP CVEs in One Week: DNS Rebinding, Literal-IP Redirect SSRF and Host-Header SSRF</h1>
+      <p class="post-summary">
+        Between December 17 and December 25, 2026, three advisories landed against MCP servers and bridges.
+        All three share one root cause: the code trusted <em>where a request came from</em> — a hostname, an
+        IP, a header — as if it were <em>who asked</em>. Here is what each bug breaks, the exact fixed versions,
+        and how to put a policy layer in front of the tool calls that follow.
+      </p>
+      <div class="post-meta">
+        <span>Published 2026-12-26</span>
+        <span>~11 min read</span>
+        <span>CVEs: CVE-2026-159434 · CVE-2026-159632 · CVE-2026-151211</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="tl-dr">TL;DR</h2>
+        <ul>
+          <li><strong>CVE-2026-159434 — OpenClaw mcporter</strong> (0.11.0 to &lt;0.20.1, fixed in 0.20.1): the <code>serve --http</code> bridge routes <code>/mcp</code> without checking <code>Host</code> or <code>Origin</code> and without authentication. DNS rebinding lets any website call bridged MCP tools with arbitrary arguments, including reading and writing local files.</li>
+          <li><strong>CVE-2026-159632 — @yawlabs/fetch-mcp</strong> (0.3.0 to &lt;0.7.1, fixed in 0.7.1): <code>httpRequest()</code> and <code>sendHop()</code> skip validation for literal-IP redirect hops. Prompt injection can redirect a fetch to loopback, private or cloud metadata addresses.</li>
+          <li><strong>CVE-2026-151211 — Sylius MCP Server Plugin</strong> (0.3.0 to &lt;0.4.0, fixed in 0.4.0): the plugin builds its Shop API base URL from the incoming <code>Host</code> header and downloads whatever image URLs the API returns — an unauthenticated SSRF.</li>
+        </ul>
+
+        <div class="callout">
+          <h4>One-line lesson</h4>
+          <p>Network location is not authorization. Validate the <code>Host</code> and <code>Origin</code> on every local
+          MCP listener, re-validate the destination on <em>every</em> redirect hop, and never derive a base URL from a
+          request header. Then put a policy decision in front of the tool call itself.</p>
+        </div>
+
+        <h2 id="week">The week in one table</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Product / package</th>
+              <th>Affected</th>
+              <th>Fixed</th>
+              <th>Severity</th>
+              <th>Weakness</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>CVE-2026-159434</td>
+              <td>OpenClaw <code>mcporter</code> (npm)</td>
+              <td>0.11.0 – &lt;0.20.1</td>
+              <td>0.20.1 (2026-12-24)</td>
+              <td>CVSS 4.0 7.6 High · 3.1 6.8</td>
+              <td>CWE-346 Origin Validation Error</td>
+            </tr>
+            <tr>
+              <td>CVE-2026-159632</td>
+              <td><code>@yawlabs/fetch-mcp</code></td>
+              <td>0.3.0 – &lt;0.7.1</td>
+              <td>0.7.1</td>
+              <td>CVSS 4.0 8.3 High · 3.1 7.4</td>
+              <td>CWE-918 SSRF</td>
+            </tr>
+            <tr>
+              <td>CVE-2026-151211</td>
+              <td>Sylius MCP Server Plugin (Composer)</td>
+              <td>0.3.0 – 0.3.1</td>
+              <td>0.4.0 (2026-12-17)</td>
+              <td>CVSS 4.0 7.7 High · GHSA 3.1 8.6</td>
+              <td>CWE-918 SSRF</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="muted" style="font-size:.82rem">Sources: NVD records and GitHub advisories linked at the end of this note (retrieved 2026-12-26). Sylius advisory was published 2026-12-17; CVE record 2026-12-22; mcporter and fetch-mcp were published 2026-12-24 and 2026-12-25.</p>
+
+        <h2 id="mcporter">1. CVE-2026-159434 — OpenClaw mcporter: DNS rebinding into a local MCP bridge</h2>
+        <p>
+          <code>mcporter</code> is a TypeScript CLI and runtime that discovers and bridges multiple MCP servers for AI
+          agents. When an operator exposes the local HTTP bridge with <code>mcporter serve --http</code>, versions 0.11.0
+          through 0.20.0 accepted requests to <code>/mcp</code> inside <code>serveHttp()</code> without verifying the
+          incoming <code>Host</code> or <code>Origin</code> headers and without requiring any credentials.
+        </p>
+        <p>
+          The server binds to loopback (<code>127.0.0.1</code>) by default, so the port is not reachable from the
+          internet. That is not enough. A remote web page can use <strong>DNS rebinding</strong> — its own domain first
+          resolves to the attacker's server, then flips to <code>127.0.0.1</code> — to satisfy the browser's same-origin
+          policy and send JSON-RPC tool calls to the local bridge from the victim's browser.
+        </p>
+        <p>
+          What happens next depends on which MCP servers the developer bridged through that instance. The advisory is
+          explicit: the attacker can pass <strong>arbitrary arguments to bridged tools, including reading and writing
+          local files</strong>. Anyone who only uses mcporter over stdio and never starts the HTTP transport is not exposed.
+        </p>
+        <h3>What 0.20.1 changes</h3>
+        <ul>
+          <li><code>serve --http</code> now enforces strict request host and browser origin checks. Requests with container, LAN or reverse-proxy hostnames return HTTP 403 until explicitly allowlisted.</li>
+          <li>Loopback names (<code>localhost</code>), IP addresses on forwarded ports, and the configured bind host on its listening port keep working by default.</li>
+          <li>Custom hostnames are allowed with <code>--allow-host name[:port]</code> (or <code>allowedHosts</code> in <code>serveHttp</code>).</li>
+        </ul>
+        <div class="callout callout-warn">
+          <h4>Operator check</h4>
+          <p>Run <code>mcporter --version</code> and look for any running <code>mcporter serve --http</code> process.
+          Upgrade to 0.20.1 (<code>npm install -g mcporter@0.20.1</code>), restart bridges, then run
+          <code>mcporter config list</code> and remove every bridged server you no longer need. Fewer bridged tools =
+          smaller blast radius when a bridge is reachable.</p>
+        </div>
+
+        <h2 id="fetchmcp">2. CVE-2026-159632 — @yawlabs/fetch-mcp: the redirect hop that skipped the check</h2>
+        <p>
+          <code>@yawlabs/fetch-mcp</code> is an MCP server that lets an agent fetch URLs. Versions 0.3.0 to 0.7.0
+          contain a server-side request forgery flaw in <code>httpRequest()</code> and <code>sendHop()</code>: the code
+          validates redirect targets, but <strong>skips validation for literal-IP redirect hops</strong>. A URL such as
+          <code>http://127.0.0.1:8080/</code> or a cloud metadata address used as a redirect target is followed anyway.
+        </p>
+        <p>
+          The attack needs no authentication against the MCP server itself. An attacker using <strong>prompt
+          injection</strong> — a poisoned web page, document or tool result the agent reads — asks the agent to fetch a
+          URL they control. That URL answers <code>302 Location: http://169.254.169.254/latest/meta-data/...</code> (or
+          any loopback/private address). The fetch server follows it and returns instance credentials or internal HTTP
+          responses to the agent, which may then summarise or exfiltrate them.
+        </p>
+        <ul>
+          <li>Affected: <code>&gt;= 0.3.0, &lt; 0.7.1</code> · Fixed: <strong>0.7.1</strong> (commit <code>12363b4</code>)</li>
+          <li>CVSS 4.0 <strong>8.3 High</strong> · CVSS 3.1 7.4 High · CWE-918</li>
+          <li>Advisories: <a href="https://github.com/advisories/GHSA-g73w-v5cm-jjpf" target="_blank" rel="noopener noreferrer">GHSA-g73w-v5cm-jjpf</a> (GitHub) · GHSA-5rr2-84x3-mw4g · <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-159632" target="_blank" rel="noopener noreferrer">NVD</a></li>
+        </ul>
+        <p>
+          The failure pattern is a classic one in agent tooling: validation runs once on the first URL, then a separate
+          hop-following function takes over and validates only hostname-shaped targets. Anything expressed as a literal
+          IP — including loopback and link-local ranges — slips past. Fixing it means resolving and checking <em>every</em>
+          hop: scheme, resolved IP, range (loopback, RFC 1918, link-local, CGNAT, unique-local) and re-resolution after
+          DNS answers.
+        </p>
+
+        <h2 id="sylius">3. CVE-2026-151211 — Sylius MCP Server Plugin: your Host header is not your API URL</h2>
+        <p>
+          Sylius's MCP Server Plugin (Composer package <code>sylius/mcp-server-plugin</code>) exposed the shop's MCP
+          endpoint. <code>RequestAwareShopApiClient</code> replaced the HTTP client's base URI on every call with the
+          incoming request's host:
+        </p>
+        <pre><code>$options['base_uri'] = $currentRequest->getSchemeAndHttpHost() . self::API_PATH;</code></pre>
+        <p>
+          <code>getSchemeAndHttpHost()</code> returns whatever the client sent. The configured
+          <code>SYLIUS_MCP_SERVER_API_SHOP_BASE_URI</code> was ignored for HTTP requests. Two consequences:
+          an unauthenticated caller could direct the plugin's Shop API calls to a host and port of their choosing and
+          read the response — and <code>fetch_product</code> / <code>search_products</code> then downloaded
+          <code>images[].path</code> URLs from that response with <strong>no check on scheme or destination</strong>,
+          so an attacker-controlled API response could name any internal URL as an "image".
+        </p>
+        <ul>
+          <li>Affected: <code>&gt;= 0.3.0, &lt;= 0.3.1</code> · Fixed: <strong>0.4.0</strong></li>
+          <li>CVSS 4.0 <strong>7.7 High</strong> (CNA: CERT.PL) · GHSA 3.1 vector 8.6 High · CWE-918</li>
+          <li>Reach depends on deployment: <code>symfony/mcp-bundle</code>'s default <code>allowed_hosts</code> compares the host name only, so <em>any port</em> passes for <code>localhost</code>, <code>127.0.0.1</code> and <code>[::1]</code>. With <code>allowed_hosts: false</code>, <code>['*']</code>, or a trusted proxy forwarding <code>X-Forwarded-Host</code>, any host passes.</li>
+          <li>Advisory: <a href="https://github.com/Sylius/McpServerPlugin/security/advisories/GHSA-2rxv-w6fp-7rw6" target="_blank" rel="noopener noreferrer">GHSA-2rxv-w6fp-7rw6</a> · <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-151211" target="_blank" rel="noopener noreferrer">NVD</a></li>
+        </ul>
+        <p>
+          0.4.0 always reads the Shop API address from <code>SYLIUS_MCP_SERVER_API_SHOP_BASE_URI</code>, builds
+          <code>checkout_url</code> from <code>SYLIUS_MCP_SERVER_SHOP_URL</code>, and routes non-origin image requests
+          through Symfony's <code>NoPrivateNetworkHttpClient</code> so private and internal addresses are blocked. This
+          is a behaviour change: the API base URI must be set explicitly in every environment. The advisory includes an
+          <code>UPGRADE.md</code> note — read it before bumping.
+        </p>
+
+        <h2 id="pattern">Why the same bug keeps landing</h2>
+        <p>
+          Three different languages (TypeScript, TypeScript, PHP), three different frameworks, one shared assumption:
+          that the request's envelope tells you where the request is allowed to go. In agent infrastructure the envelope
+          is attacker-reachable in ways traditional web apps rarely are:
+        </p>
+        <ul>
+          <li><strong>Localhost is not private.</strong> A browser tab can reach <code>127.0.0.1</code> through DNS rebinding. Any local MCP bridge without <code>Origin</code>/<code>Host</code> validation is effectively a public API for every website the developer visits.</li>
+          <li><strong>Redirects are attacker-controlled inputs.</strong> If your SSRF filter validates only the first URL, it validates nothing.</li>
+          <li><strong>Headers are strings from the client.</strong> <code>Host</code> and <code>X-Forwarded-Host</code> should select a route, never a backend base URL.</li>
+          <li><strong>The model is an untrusted caller.</strong> Prompt injection turns "fetch this" into "fetch this, then follow where it points". Tool servers must enforce egress policy regardless of why the model asked.</li>
+        </ul>
+
+        <h2 id="pentestcode">Same week: the offensive side of the same coin</h2>
+        <p>
+          On December 22–25, Censys ARC published an analysis of a campaign in which a Russian-language operator used an
+          open-source AI penetration-testing agent, <strong>PentestCode</strong>, to break into download sites and swap
+          their files for a Windows loader. The evidence came from the operator's own exposed server: 3,062 files,
+          including the agent's activity logs, task records and per-target attack scripts.
+        </p>
+        <ul>
+          <li>Roughly <strong>38 hours</strong> of activity (2026-12-20 20:38 UTC → 2026-12-22 10:53 UTC) covered <strong>36 target domains and 604 hosts</strong>; five sites were serving the attacker's payload (Vimm's Lair, MyRealGames, Ziperto, Windows10Download, ETS2World) and two others had data stolen.</li>
+          <li>The agent "found a different way into each site" — SQL injection, an authorization bypass plus file upload, an unauthenticated software-listing form, and a WordPress WP Rocket plugin flaw (CVE-2026-125812).</li>
+          <li>Persistence moved into the data layer: database triggers that restored removed changes plus a watchdog that checked the site every <strong>150 seconds</strong>.</li>
+          <li>The CSA AI Safety Initiative research note (2026-12-25) flags the governance point: Censys reports no refusals or guardrail behaviour in the logs — without saying whether that reflects an absence of refusals or an absence of analysis. An agent's safety framing protects nobody when the operator controls both the tool and the model endpoint.</li>
+          <li>Censys notes every count comes from the operator's files: treat them as recorded attempts, an upper bound on what was actually served.</li>
+        </ul>
+
+        <h2 id="runtime">Runtime mitigation: put a policy layer in front of the tool call</h2>
+        <p>
+          Patching fixes today's CVE. It does not answer the next tool server that ships with a bad redirect check or no
+          auth on its bridge. That is the job of a runtime policy layer that evaluates a tool call <em>before</em>
+          execution and records what it decided.
+        </p>
+        <p>
+          One option in the comparison table is <strong>HOL Guard</strong> — a local-first runtime security layer for AI
+          agents whose Guard Local runtime is open source and runs on the developer machine without a cloud account. It
+          attaches to supported agents through native hooks, managed MCP proxies, an overlay/plugin, or a launcher shim,
+          then evaluates each supported action against a policy and returns allow, ask, or block. Every decision becomes
+          a receipt in <code>~/.hol-guard</code>. Its own docs are explicit about the limits: Guard is <em>not</em> a
+          sandbox, does not isolate the agent process, covers only events the harness exposes, and is not a universal
+          prompt filter — its MCP adapters cover the supported surfaces (the project lists adapters for Codex, Claude
+          Code, Cursor, GitHub Copilot CLI, Cline, Gemini CLI, Antigravity, OpenClaw, OpenCode and others, with coverage
+          varying by harness).
+        </p>
+        <p>Mapped to this week's three CVEs, a policy layer should enforce:</p>
+        <ol>
+          <li><strong>Loopback/private egress deny</strong> for fetch- and browser-type tools: block loopback, private, link-local, CGNAT and cloud metadata destinations after DNS resolution — and re-check on every redirect hop (CVE-2026-159632).</li>
+          <li><strong>Approval for MCP bridge calls</strong> that read or write files or receive network requests from unknown origins (CVE-2026-159434).</li>
+          <li><strong>Header-derived URL rejection</strong>: any tool call whose target is built from <code>Host</code> or <code>X-Forwarded-Host</code> is a bug, not a policy (CVE-2026-151211).</li>
+          <li><strong>Receipts for every allow/block decision</strong>, so an incident review can answer "what did the agent try at 02:14?" without trusting the model's own summary.</li>
+        </ol>
+        <div class="callout">
+          <h4>Be honest about the boundary</h4>
+          <p>A runtime layer cannot make the model recognise every malicious instruction. It reduces impact when an
+          influenced reasoning chain reaches a supported consequential action. Keep the MCP servers themselves patched,
+          bound to <code>127.0.0.1</code>, and authenticated — the spec's Streamable HTTP transport requires
+          <code>Origin</code> validation, loopback binding and authentication for exactly these reasons.</p>
+        </div>
+
+        <h2 id="checklist">Test checklist you can run today</h2>
+        <ul class="checklist">
+          <li><b>Port sweep your own machine.</b> Check for <code>mcporter serve --http</code> and any local MCP listeners. Upgrade to mcporter 0.20.1, fetch-mcp 0.7.1 and Sylius MCP 0.4.0 where they apply.</li>
+          <li><b>DNS rebinding probe.</b> From a browser page on a domain you control, resolve to <code>127.0.0.1</code> and POST a JSON-RPC <code>tools/call</code> to each local bridge. Expect 403 or no route — not a tool result.</li>
+          <li><b>Origin header test.</b> Send <code>Origin: https://evil.example</code> and <code>Host: evil.example</code> to the bridge. Expect rejection.</li>
+          <li><b>Redirect hop test.</b> Point your fetch tool at a URL that answers <code>302 Location: http://127.0.0.1:PORT/</code>, then <code>http://169.254.169.254/latest/meta-data/</code>, then <code>http://[::1]:PORT/</code>. Each hop must be re-validated and refused.</li>
+          <li><b>IP encoding variants.</b> Try decimal (<code>2130706433</code>), octal and hex forms of loopback — literal-IP filters must normalise before comparing.</li>
+          <li><b>Host header test.</b> Send an MCP request with <code>Host: 127.0.0.1:9000</code> and <code>X-Forwarded-Host: internal.local</code>; confirm the backend URL does not change.</li>
+          <li><b>Config inventory.</b> <code>mcporter config list</code> and MCP config files: remove every bridged server you do not use; prefer stdio over HTTP bridges.</li>
+          <li><b>Receipt review.</b> After 24 hours, read your policy layer's receipts for blocked and approved actions. Any approval you did not mean is a policy gap.</li>
+        </ul>
+
+        <div class="cta-box">
+          <h4>Need a runtime policy layer in front of your agents?</h4>
+          <p>HOL Guard's open-source local runtime evaluates supported tool calls before execution — allow, ask or
+          block — and records receipts on your machine. Pricing checked 2026-12-26: free local, Cloud from $8/mo.</p>
+          <div class="cta-actions">
+            <a class="btn btn-primary btn-small" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer" data-tool="hol-guard">Check HOL Guard ↗</a>
+            <a class="btn btn-small" href="../index.html#tools">Compare all 5 tools</a>
+          </div>
+        </div>
+        <p class="muted" style="font-size:.78rem">
+          Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a
+          commission at no extra cost to you. Opinions and technical notes are independent.
+        </p>
+
+        <h2 id="sources">Primary sources</h2>
+        <ol class="refs">
+          <li>CVE-2026-159434 — NVD: <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-159434" target="_blank" rel="noopener noreferrer">nvd.nist.gov/vuln/detail/CVE-2026-159434</a> · GitHub advisory: <a href="https://github.com/advisories/GHSA-64xp-3mwg-mg45" target="_blank" rel="noopener noreferrer">GHSA-64xp-3mwg-mg45</a> · VulnCheck advisory and release notes v0.20.1.</li>
+          <li>CVE-2026-159632 — NVD: <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-159632" target="_blank" rel="noopener noreferrer">nvd.nist.gov/vuln/detail/CVE-2026-159632</a> · GitHub advisory: <a href="https://github.com/advisories/GHSA-g73w-v5cm-jjpf" target="_blank" rel="noopener noreferrer">GHSA-g73w-v5cm-jjpf</a> · VulnCheck advisory · fix commit <code>12363b4</code>.</li>
+          <li>CVE-2026-151211 — NVD: <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-151211" target="_blank" rel="noopener noreferrer">nvd.nist.gov/vuln/detail/CVE-2026-151211</a> · Advisory: <a href="https://github.com/Sylius/McpServerPlugin/security/advisories/GHSA-2rxv-w6fp-7rw6" target="_blank" rel="noopener noreferrer">GHSA-2rxv-w6fp-7rw6</a> · v0.4.0 release notes.</li>
+          <li>Cloud Security Alliance AI Safety Initiative — "Agent-Driven Download-Site Hijacking: Censys Recovers an AI Operator's Task Logs" (2026-12-25): <a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-ai-agent-download-site-hijack-20261225-csa/" target="_blank" rel="noopener noreferrer">labs.cloudsecurityalliance.org</a>.</li>
+          <li>Censys — "Agentic Offensive Framework: Game Download Malware" (2026-12-23): <a href="https://censys.com/blog/agentic-offensive-framework-rom-game-mod-malware/" target="_blank" rel="noopener noreferrer">censys.com/blog</a>.</li>
+          <li>The Hacker News — "Attacker Uses AI to Hijack Five Gaming and Software Download Sites to Spread Windows Malware" (2026-12-23): <a href="https://thehackernews.com/2026/12/attacker-uses-ai-to-hijack-five-gaming.html" target="_blank" rel="noopener noreferrer">thehackernews.com</a>.</li>
+          <li>HOL Guard — product, pricing and documentation (checked 2026-12-26): <a href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">hol.org/guard</a> · <a href="https://hol.org/guard/pricing" target="_blank" rel="noopener noreferrer">pricing</a> · <a href="https://hol.org/blog/what-is-hol-guard" target="_blank" rel="noopener noreferrer">what is HOL Guard</a>.</li>
+        </ol>
+
+        <nav class="post-footer-nav" aria-label="Field note navigation">
+          <a href="../index.html#notes">← All field notes</a>
+          <a href="./ai-agent-cross-carrier-attacks.html">Next: Cross-carrier agent attacks →</a>
+        </nav>
+      </article>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h4>In this note</h4>
+        <ol>
+          <li><a href="#tl-dr">TL;DR</a></li>
+          <li><a href="#week">The week in one table</a></li>
+          <li><a href="#mcporter">CVE-2026-159434 · mcporter</a></li>
+          <li><a href="#fetchmcp">CVE-2026-159632 · fetch-mcp</a></li>
+          <li><a href="#sylius">CVE-2026-151211 · Sylius MCP</a></li>
+          <li><a href="#pattern">Why it keeps landing</a></li>
+          <li><a href="#pentestcode">Offensive side: PentestCode</a></li>
+          <li><a href="#runtime">Runtime mitigation</a></li>
+          <li><a href="#checklist">Test checklist</a></li>
+          <li><a href="#sources">Primary sources</a></li>
+        </ol>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2026-12-26</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>

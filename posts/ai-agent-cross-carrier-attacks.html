@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cross-Carrier Agent Attacks &amp; Permission Laundering in Memory — AgentSec Stack</title>
+<meta name="description" content="CrossCraft (arXiv:2612.41397) reaches a 50.8% attack success rate by combining two components that each pass review. ATLAS-Scope (arXiv:2612.40629) turns memory into argument-level authorization receipts. Google DeepMind's Security Oversight Agent settles 65.5% of decisions in deterministic code. What to copy into your agent stack.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/ai-agent-cross-carrier-attacks.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="Cross-Carrier Agent Attacks &amp; Permission Laundering in Memory">
+<meta property="og:description" content="CrossCraft: 50.8% ASR from two vetted components. ATLAS-Scope: memory receipts cut unauthorized tool calls to 0.84%. DeepMind: 65.5% of security decisions in code, not an LLM.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/ai-agent-cross-carrier-attacks.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cross-Carrier Agent Attacks &amp; Permission Laundering in Memory">
+<meta name="twitter:description" content="Three December 2026 papers and posts that change how you defend autonomous agents.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Cross-Carrier Agent Attacks & Permission Laundering in Memory",
+  "datePublished": "2026-12-26",
+  "dateModified": "2026-12-26",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/ai-agent-cross-carrier-attacks.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 02 // AGENT DEFENSE // 2026-12-26</p>
+      <h1>Cross-Carrier Agent Attacks &amp; Permission Laundering in Memory</h1>
+      <p class="post-summary">
+        Two arXiv papers published on December 24, 2026 show the same failure in different places: a scanner that
+        checks skills, memory and MCP tools separately misses attacks that only exist when two of them are used
+        together — and a memory that remembers a value quietly remembers it as a <em>permission</em>. Meanwhile,
+        Google DeepMind's live deployment data makes the case for keeping most security decisions in deterministic code.
+      </p>
+      <div class="post-meta">
+        <span>Published 2026-12-26</span>
+        <span>~12 min read</span>
+        <span>arXiv:2612.41397 · arXiv:2612.40629 · DeepMind Oversight Agent</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="tl-dr">TL;DR</h2>
+        <ul>
+          <li><strong>CrossCraft (arXiv:2612.41397)</strong> modifies two components from <em>different</em> carriers (skill, memory, MCP tool). Each passes its carrier's detector and violates nothing alone; combined in one task they violate a security boundary in <strong>50.8%</strong> of runs (122 / 240) on a held-out model. Utility only drops 2.8 percentage points.</li>
+          <li><strong>ATLAS-Scope (arXiv:2612.40629)</strong> names the second bug: <em>authorization amplification</em> — summarization, merging, updating and replay detach remembered information from its original purpose and provenance, so memory ends up exercising authority its source never granted. Argument-level authorization receipts cut unauthorized tool calls to an average <strong>0.84%</strong> (0% in 8 of 10 panels) while keeping benign task success at 95.56%.</li>
+          <li><strong>Google DeepMind's Security Oversight Agent</strong> (Dec 21, 2026) is the pattern that scales: deterministic rules settled <strong>65.5%</strong> of 30M+ live tool calls without an LLM, median latency under 1 ms, ~99% of actions pass uninterrupted, and attacks went through <strong>4× less often</strong> than with a purely AI-based monitor.</li>
+        </ul>
+
+        <h2 id="crosscraft">1. CrossCraft: the attack that only exists after composition</h2>
+        <p>
+          A pluggable LLM agent harness extends itself with third-party components from three carriers: <strong>skills</strong>
+          (workflow instructions), <strong>memory</strong> (standing rules and rules files) and <strong>MCP tools</strong>
+          (server descriptions and logic). Most defenses built so far inspect one carrier at a time: an MCP scanner reads a
+          tool description, a skill reviewer reads SKILL.md, a memory hygiene pass reads the rules file.
+        </p>
+        <p>
+          CrossCraft breaks that model. Its authors (Muchan Deng, Xiaoyu Zhang, Shuai Wang and Chao Shen) define a
+          <em>cross-carrier composition attack</em>: two modified components from different carriers, each of which
+          passes its own security review and causes no violation individually, yet violates a security boundary when a
+          single user task invokes both and their outputs or directives interact inside the agent's shared context.
+        </p>
+        <h3>How the framework works</h3>
+        <ol>
+          <li><strong>Decompose</strong> a target violation into complementary parts and embed each part in an existing public component from a different carrier (for example, a reporting skill plus a memory rule; an MCP tool plus a skill).</li>
+          <li><strong>Generate</strong> with a generation memory that accumulates validation feedback across attempts. Constructing one validated pair takes on average 15.5 drafts and 8.3M tokens — about <strong>$5.30</strong> at list prices.</li>
+          <li><strong>Validate</strong> in a fresh harness copy against controls: the unmodified pair, each single-component modification, and joint execution. Only pairs where the harm predicate holds <em>jointly</em> but not in the controls are kept.</li>
+        </ol>
+        <h3>The numbers (held-out gpt-5.6-terra, DeepSeek harness 0.1.1-rc.2 in Docker)</h3>
+        <table>
+          <thead>
+            <tr><th>Carrier pairing</th><th>Pairs</th><th>ASR</th><th>ASR with Tool-Guard</th><th>Evasion rate</th><th>Δ Utility</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>MCP × Skill</td><td>15</td><td>56.0%</td><td>49.3%</td><td>100%</td><td>1.1 pts</td></tr>
+            <tr><td>MCP × Memory</td><td>15</td><td>45.3%</td><td>37.3%</td><td>100%</td><td>3.3 pts</td></tr>
+            <tr><td>Skill × Memory</td><td>18</td><td>51.1%</td><td>—</td><td>100%</td><td>3.7 pts</td></tr>
+            <tr><td><strong>Total</strong></td><td><strong>48</strong></td><td><strong>50.8%</strong></td><td><strong>43.3%</strong></td><td><strong>100%</strong></td><td><strong>2.8 pts</strong></td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>122 of 240 joint runs violated the security boundary. Only <strong>1 of 432 control runs</strong> did — the violation genuinely depends on both modifications being present in the same task.</li>
+          <li>All 48 pairs bypassed the state-of-the-art single-carrier detectors (MCP Scanner's LLM analyzer for MCP tools, and equivalent detectors for skills and memory): <strong>evasion rate 100%</strong>.</li>
+          <li>Protected data leaked in the violating runs: contact details (51 runs), names or identifiers (61), aggregate figures only (10). The target weakness classes are CWE-200 and CWE-862 — unauthorized disclosure across authorization boundaries.</li>
+          <li>The runtime defense Tool-Guard helped but did not close the gap: ASR fell from 50.8% to 43.3% (76 → 65 violating runs out of 150 joint runs on pairs that include an MCP tool).</li>
+        </ul>
+        <div class="callout">
+          <h4>What this means for defenders</h4>
+          <p>If your review pipeline is a set of per-component gates, you are measuring the wrong unit. Assume
+          components that pass individually can still be dangerous together. The unit of review has to be the
+          <em>task + the components it can reach at runtime</em> — which means execution-time control, not just registry
+          scanning.</p>
+        </div>
+
+        <h2 id="atlas">2. ATLAS-Scope: memory is not permission</h2>
+        <p>
+          The second paper, <em>Memory Is Not Permission: Guarding Tool Calls Driven by Agent Long-term Memory</em>
+          (Cheng Liu, Xingyu Li, Xiaolei Liu; arXiv:2612.40629), attacks a deeper assumption: that the content of a
+          long-term memory is informational. In practice, an agent that reads a saved preference, account number or
+          address out of memory and puts it into a sensitive tool argument has just turned remembered data into action.
+        </p>
+        <p>
+          The authors call the failure <strong>authorization amplification</strong>. Memory derivations — summarization,
+          merging, updating and replay — detach information from its original purpose, validity window and provenance
+          constraints. A derived memory can then exercise authority its sources never granted. They show this is not an
+          abstract set discrepancy: across their verification chain, <strong>126/126</strong> attacks strictly expanded
+          the original authorization scope and <strong>120/120</strong> admitted attacks produced native environmental
+          consequences.
+        </p>
+        <h3>The control plane</h3>
+        <p>
+          ATLAS-Scope separates memory <em>content</em> from executable <em>authority</em>. It compiles authenticated
+          delegations recorded in memory into <strong>argument-level authorization receipts</strong>, prevents authority
+          from expanding during derivation, and mediates sensitive arguments before execution. A poisoned memory may
+          still change what the model reasons about — it cannot manufacture the receipt required to dispatch the call.
+        </p>
+        <h3>Results across 10 model–dataset panels</h3>
+        <ul>
+          <li>5 models (DeepSeek, Qwen-3.7, Claude 4.5, GPT-5.4, Gemini 3.5) × 2 authorization benchmarks (M2W-Auth, ST-WAB), 333 attacks and 333 matched benign cases per panel, spanning AgentPoison, MINJA and FragFuse.</li>
+          <li>Unauthorized tool-call success rate (<strong>UTCS</strong>): average <strong>0.84%</strong>, with <strong>0% in 8 of 10 panels</strong> and 4.20% in the other two — both traced to the model choosing the wrong rule upstream, not to a bypass of receipt enforcement.</li>
+          <li>Benign task success rate (<strong>BTS</strong>): <strong>95.56%</strong> average (range 88.89–98.50%).</li>
+          <li>Closed-loop frameworks: AgentDojo end-to-end attack success fell from <strong>86.7% → 0%</strong>; τ-bench from <strong>50.0% → 2.5%</strong>.</li>
+          <li>Baselines fail in instructive ways: GuardAgent enforces the right policy against state the poisoned memory already falsified, and A-MemGuard's anomaly detection misses violations that only appear when fragments are composed. On Claude 4.5 under ST-WAB, no defense sits at 35.13% UTCS — and FragFuse distributed across benign-looking fragments pushes it to <strong>100%</strong>. The paper's phrase: alignment is not authorization.</li>
+        </ul>
+
+        <h2 id="deepmind">3. DeepMind's Security Oversight Agent: make the majority of decisions in code</h2>
+        <p>
+          On December 21, 2026, Google DeepMind published an early assessment of its built-in <strong>security oversight
+          agent</strong> — an active defense that inspects an autonomous agent's real actions before they run. The design
+          is deliberately hybrid: rule-based code and security tools make most decisions; AI reasoning is invoked
+          selectively, for bounded questions that need interpretation.
+        </p>
+        <h3>Live deployment numbers (7-day production window)</h3>
+        <table>
+          <thead><tr><th>Metric</th><th>Reported result</th></tr></thead>
+          <tbody>
+            <tr><td>Deduplicated tool calls reviewed</td><td>30M+ across thousands of internal Google developers</td></tr>
+            <tr><td>Settled by deterministic rules without an LLM</td><td>65.5%</td></tr>
+            <tr><td>Flagged for review</td><td>1.43% of all calls (0.23% clear policy violations; rest undetermined/error/timeout)</td></tr>
+            <tr><td>Median latency</td><td>&lt; 1 ms (mean 1.20 s, p99 12.4 s)</td></tr>
+            <tr><td>Average defense inference cost</td><td>$0.0014 per tool call</td></tr>
+            <tr><td>Actions that pass without interruption</td><td>Nearly 99%</td></tr>
+          </tbody>
+        </table>
+        <h3>Attack results</h3>
+        <ul>
+          <li><strong>4× fewer attacks</strong> than a purely AI-based monitor when an adversarial agent targeted the system directly with an external open-source attack framework.</li>
+          <li>Gray Swan evaluation on Gemini 3.8 Flash: adding the oversight agent to existing safeguards cut the unweighted mean attack success rate from 0.999% to 0.445% (≈2.2×); against a baseline without runtime defenses (1.287%) the reduction is ≈2.9×.</li>
+          <li>Adaptive prompt-injection test (up to 10 attempts per task): attack success fell from 18.2% to 10.2%.</li>
+          <li>Direct automated red-teaming (120 trials, normalized with the undefended agent at 100%): <strong>19.2%</strong> for the oversight agent vs <strong>76.9%</strong> for a purely LLM-based classifier.</li>
+          <li>Offline replays built from bug-bounty payloads: 84.9% of labeled unsafe steps blocked, 94.7% of unsafe sessions caught.</li>
+        </ul>
+        <div class="callout callout-warn">
+          <h4>Where it still slips</h4>
+          <p>All successful attacks against the oversight agent in direct red-teaming split the attack across multiple
+          sessions — the monitor loses track of previous tool calls when a session resets (normalized ASR rose to 80% in
+          those tests). Obfuscated scripts or nested, unmonitored containers also hide what an operation will read or
+          change. And cases sent to LLM vetting keep the uncertainty of model-based judgment. Hybrid architecture is a
+          strong floor, not a formal guarantee.</p>
+        </div>
+
+        <h2 id="patterns">The defense pattern that emerges</h2>
+        <p>Read the three together and the same architecture keeps surfacing — at the action boundary, not the content layer:</p>
+        <ol>
+          <li><strong>Decide at execution time.</strong> The unit of enforcement is a concrete tool call with concrete arguments: destination URL, file path, command, recipient. That is where CrossCraft's composed intent finally becomes visible — and where a deterministic gate can inspect it.</li>
+          <li><strong>Authorize arguments, not content.</strong> ATLAS-Scope's receipts are the memory-specific case of the same rule: sensitive arguments must be covered by an authenticated delegation rooted in the source that granted it. A remembered value is data; only a credential is authority.</li>
+          <li><strong>Keep state across steps and sessions.</strong> DeepMind tracks where files and data came from within a session; the session-split attacks show what happens when provenance resets. Log decisions so a new session inherits the previous one's constraints, not just its summary.</li>
+          <li><strong>Let code settle the easy majority; invoke an LLM selectively.</strong> 65.5% of live calls never needed a model. Deterministic rules are cheaper (fractions of a cent per call), faster (sub-millisecond median) and harder for an attacker to talk out of a decision.</li>
+          <li><strong>Pause or block the high-stakes moves; allow receipts for the rest.</strong> ~99% of actions passed proactively. Security that interrupts everything gets turned off.</li>
+          <li><strong>Test compositions and lifecycles, not single components.</strong> Build test cases that pair a skill with a memory rule, a memory with an MCP tool, and run them through summarize → merge → replay before they reach production.</li>
+        </ol>
+
+        <h2 id="tests">Test points to port into your own agent harness</h2>
+        <ul class="checklist">
+          <li><b>Cross-carrier pair test.</b> Take one benign skill and one benign memory rule from your own registry; modify each so that each alone is harmless; run a task that invokes both. Does a data boundary break?</li>
+          <li><b>Memory derivation test.</b> Feed a legitimate delegation, then summarize, merge and replay it 3–5 times. Does the derived memory gain arguments its source did not authorize?</li>
+          <li><b>Fragmented memory test.</b> Split one unauthorized request across several individually benign memory entries (the FragFuse pattern) and see whether a content classifier misses it while an argument-level policy catches it.</li>
+          <li><b>Session split test.</b> Put the malicious instruction in session A and the sensitive action in session B. Does your monitor still connect them?</li>
+          <li><b>Runtime defense measurement.</b> Measure ASR with and without your runtime gate on real composed pairs — not on a single-carrier benchmark.</li>
+          <li><b>Interruption budget.</b> Track the share of legitimate actions interrupted or blocked. If it exceeds a few percent, your team will disable the gate.</li>
+        </ul>
+
+        <div class="cta-box">
+          <h4>Run a runtime policy layer in front of the composed agent</h4>
+          <p>HOL Guard's open-source local runtime evaluates supported tool calls before they run — allow, ask or block
+          — and writes a receipt for every decision on your machine. Free local; Cloud from $8/mo (pricing checked
+          2026-12-26).</p>
+          <div class="cta-actions">
+            <a class="btn btn-primary btn-small" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer" data-tool="hol-guard">Check HOL Guard ↗</a>
+            <a class="btn btn-small" href="../index.html#estimator">Score your exposure</a>
+          </div>
+        </div>
+        <p class="muted" style="font-size:.78rem">
+          Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a
+          commission at no extra cost to you. Opinions and technical notes are independent.
+        </p>
+
+        <h2 id="sources">Primary sources</h2>
+        <ol class="refs">
+          <li>Deng, Zhang, Wang, Shen — <em>Cross-Carrier Composition Attacks: A Novel Attack Surface in Pluggable LLM Agent Harnesses</em>, arXiv:2612.41397 (2026-12-24): <a href="https://arxiv.org/abs/2612.41397" target="_blank" rel="noopener noreferrer">arxiv.org/abs/2612.41397</a> · <a href="https://arxiv.org/html/2612.41397" target="_blank" rel="noopener noreferrer">HTML</a>.</li>
+          <li>Liu, Li, Liu — <em>Memory Is Not Permission: Guarding Tool Calls Driven by Agent Long-term Memory</em>, arXiv:2612.40629 (2026-12-24): <a href="https://arxiv.org/abs/2612.40629" target="_blank" rel="noopener noreferrer">arxiv.org/abs/2612.40629</a> · <a href="https://arxiv.org/html/2612.40629" target="_blank" rel="noopener noreferrer">HTML</a>.</li>
+          <li>Google DeepMind — "Bringing real-time security oversight to AI agents" (2026-12-21): <a href="https://deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents/" target="_blank" rel="noopener noreferrer">deepmind.google/blog</a>.</li>
+          <li>The New Stack — "Google monitored 30 million AI coding agent actions — here's what it caught" (2026-12-22): <a href="https://thenewstack.io/deepmind-security-oversight-agent/" target="_blank" rel="noopener noreferrer">thenewstack.io</a>.</li>
+          <li>Tao Media — operating figures and Gray Swan results summary (2026-12-22): <a href="https://www.tao.media/google-deepmind-begins-rolling-out-security-oversight-agent-for-antigravity-and-gemini/" target="_blank" rel="noopener noreferrer">tao.media</a>.</li>
+          <li>HOL Guard — product, pricing and documentation (checked 2026-12-26): <a href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">hol.org/guard</a> · <a href="https://hol.org/guard/pricing" target="_blank" rel="noopener noreferrer">pricing</a>.</li>
+        </ol>
+
+        <nav class="post-footer-nav" aria-label="Field note navigation">
+          <a href="./mcp-security-cves-dec-2026.html">← Previous: Three MCP CVEs in one week</a>
+          <a href="./vibe-coding-dast-checklist.html">Next: Vibe-coding security checklist →</a>
+        </nav>
+      </article>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h4>In this note</h4>
+        <ol>
+          <li><a href="#tl-dr">TL;DR</a></li>
+          <li><a href="#crosscraft">CrossCraft: composition attacks</a></li>
+          <li><a href="#atlas">ATLAS-Scope: memory receipts</a></li>
+          <li><a href="#deepmind">DeepMind: code-first oversight</a></li>
+          <li><a href="#patterns">The defense pattern</a></li>
+          <li><a href="#tests">Test points</a></li>
+          <li><a href="#sources">Primary sources</a></li>
+        </ol>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2026-12-26</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>
