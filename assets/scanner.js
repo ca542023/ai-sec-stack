@@ -86,7 +86,7 @@
     top.appendChild(left);
     summaryEl.appendChild(top);
 
-    var meter = el('div', 'meter');
+    var meter = el('div', 'meter meter-' + gradeLevel(res.grade));
     meter.setAttribute('role', 'img');
     meter.setAttribute('aria-label', 'Security score ' + res.score + ' out of 100');
     var bar = document.createElement('i');
