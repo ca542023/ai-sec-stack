@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NSA&apos;s December 2026 PQC Advisory: TLS 1.3 Hybrid Groups &amp; Migration Checklist — AgentSec Stack</title>
+<meta name="description" content="A practical breakdown of the NSA December 2026 post-quantum cryptography advisory (EO 14412), NIST&apos;s accelerated deprecation notice, RFC 10024 hybrid TLS 1.3 groups, and draft-ietf-tls-composite-mldsa-01.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/2026-12-27-nsa-pqc-tls13-migration-checklist.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="NSA&apos;s December 2026 PQC Advisory: TLS 1.3 Hybrid Groups &amp; Migration Checklist">
+<meta property="og:description" content="Six immediate actions from NSA&apos;s Dec 2026 advisory, RFC 10024 hybrid key exchange profiles, and what commercial engineering teams can deploy first.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/2026-12-27-nsa-pqc-tls13-migration-checklist.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NSA&apos;s December 2026 PQC Advisory: TLS 1.3 Hybrid Groups &amp; Migration Checklist">
+<meta name="twitter:description" content="Practical TLS 1.3 PQC migration steps based on Dec 2026 NSA, NIST, and IETF guidance.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "NSA's December 2026 PQC Advisory: TLS 1.3 Hybrid Groups & Migration Checklist",
+  "datePublished": "2026-12-27",
+  "dateModified": "2026-12-27",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/2026-12-27-nsa-pqc-tls13-migration-checklist.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../scanner.html">Scanner</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 04 // CRYPTOGRAPHY &amp; PQC // 2026-12-27</p>
+      <h1>NSA&apos;s December 2026 PQC Advisory: TLS 1.3 Hybrid Groups &amp; Migration Checklist</h1>
+      <p class="post-summary">
+        In December 2026, the NSA issued &ldquo;Immediate Actions to Push Toward Post-Quantum&rdquo; under Executive Order 14412,
+        citing both quantum computing risks and recent frontier AI disclosures regarding existing cryptographic systems.
+        Combined with NIST&apos;s notice of an accelerated deprecation timeline and IETF&apos;s latest composite ML-DSA draft,
+        teams protecting long-lived data have a clear, concrete sequence to execute first.
+      </p>
+      <div class="post-meta">
+        <span>Published 2026-12-27</span>
+        <span>~9 min read</span>
+        <span>NSA Dec 2026 Advisory · NIST IR 8547 · RFC 10024 · draft-ietf-tls-composite-mldsa-01</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="tl-dr">TL;DR</h2>
+        <ul>
+          <li><strong>The NSA&apos;s December 2026 advisory</strong> sets out six immediate operational actions under EO 14412: cryptographic inventory, TLS 1.3 with PQC profiles, PQC CAs/roots of trust, PKI and code-signing replacement, software/firmware upgrades, and triage plus live weak-crypto detection for non-upgradable systems.</li>
+          <li><strong>NIST followed up</strong> (after NIST IR 8547, published October 2026) stating it remains confident in its standardized PQC algorithms and will <em>&ldquo;soon&rdquo; issue a revised, more aggressive deprecation timeline</em> for quantum-vulnerable cryptography.</li>
+          <li><strong>TLS 1.3 is the fastest win:</strong> because TLS 1.3 negotiates key establishment separately from certificates and symmetric ciphers, teams can turn on <code>X25519MLKEM768</code> (RFC 10024, default in OpenSSL 3.5 and Go 1.24+) without replacing PKI immediately.</li>
+          <li><strong>Authentication lags behind key exchange:</strong> <code>draft-ietf-tls-composite-mldsa-01</code> (Dec 21, 2026) specifies composite ML-DSA signatures for TLS 1.3, noting they satisfy EUF-CMA for TLS handshakes while cautioning against assuming SUF-CMA security.</li>
+        </ul>
+
+        <h2 id="six-actions">1. The six immediate actions from NSA&apos;s advisory</h2>
+        <p>
+          As summarized in the December 23, 2026 KPMG Regulatory Alert and NIST NCCoE FAQ, the NSA advisory targets
+          National Security Systems (NSS) owners, operators, and vendors &mdash; while establishing a practical blueprint
+          commercial security teams can mirror for high-value systems:
+        </p>
+        <ol>
+          <li><strong>Inventory cryptography in use.</strong> Enumerate TLS, IPsec, SSH, PKI/certificates, code signing, Wi-Fi, and identity credentials. Flag non-CNSA algorithms (e.g., DSA, EdDSA, deprecated Diffie-Hellman groups, and elliptic curves other than P-384/P-521) and prioritize internet-facing systems protecting long-lived data.</li>
+          <li><strong>Move TLS services to TLS 1.3 with approved crypto profiles.</strong> Upgrade servers and load balancers to TLS 1.3 with PQC key establishment enabled. Where TLS 1.3 is not yet possible, fall back to TLS 1.2 following CNSA Suite 1.0 guidance.</li>
+          <li><strong>Stand up PQC Certificate Authorities and roots of trust.</strong> Prepare CA infrastructure for post-quantum certificates and coordinate with external providers while keeping legacy compatibility documented.</li>
+          <li><strong>Replace or reconfigure certificates, PKI, and code signing.</strong> Re-sign software, firmware, and updates where hardware permits, remove outdated trust anchors, and record mitigations for immutable credentials.</li>
+          <li><strong>Update software and firmware to enable PQC.</strong> Check vendor readiness during procurement, prioritize shared infrastructure, and test approved profiles before production rollout.</li>
+          <li><strong>Triage non-upgradable systems and detect residual weak crypto live.</strong> Isolate legacy assets where practical, apply CNSA 1.0 as an interim measure where appropriate, and monitor live traffic to guide replacement schedules.</li>
+        </ol>
+
+        <h2 id="rfc-10024">2. Choosing the right RFC 10024 hybrid TLS 1.3 group</h2>
+        <p>
+          Enabling TLS 1.3 alone does <em>not</em> establish post-quantum protection &mdash; key establishment must be
+          configured explicitly. IETF RFC 10024 (published August 2026) defines three hybrid key-exchange groups that pair
+          a classical ephemeral elliptic-curve exchange with ML-KEM:
+        </p>
+        <table>
+          <thead>
+            <tr><th>Group (RFC 10024)</th><th>Components</th><th>Best fit</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>SecP384r1MLKEM1024</code></td><td>P-384 + ML-KEM-1024</td><td>NSS environments wanting a hybrid pairing CNSA-approved components</td></tr>
+            <tr><td><code>X25519MLKEM768</code></td><td>X25519 + ML-KEM-768</td><td>Commercial systems; default in OpenSSL 3.5 and Go 1.24+</td></tr>
+            <tr><td><code>SecP256r1MLKEM768</code></td><td>P-256 + ML-KEM-768</td><td>Commercial teams required by policy to use a NIST elliptic curve</td></tr>
+          </tbody>
+        </table>
+        <div class="callout">
+          <h4>Key distinction for compliance</h4>
+          <p>For NSS deployments, CNSA 2.0 specifies pure <code>ML-KEM-1024</code> for key establishment; hybrid groups are
+          permitted but not required. Do not treat the three RFC 10024 groups as interchangeable compliance profiles.</p>
+        </div>
+
+        <h2 id="composite-mldsa">3. Composite ML-DSA signatures in TLS 1.3</h2>
+        <p>
+          Key exchange protects confidentiality against harvest-now, decrypt-later adversaries, whereas certificate
+          authentication protects integrity. On December 21, 2026, <code>draft-ietf-tls-composite-mldsa-01</code> updated
+          guidance on combining ML-DSA with traditional algorithms (RSA-PKCS#1 v1.5, RSA-PSS, ECDSA, Ed25519, Ed448) in TLS 1.3.
+        </p>
+        <ul>
+          <li><strong>Why composite:</strong> protects against a potential implementation bug or mathematical break in either ML-DSA or the classical scheme during the phased transition.</li>
+          <li><strong>Security property nuance:</strong> the draft notes that Composite ML-DSA provides <strong>EUF-CMA</strong> (existential unforgeability under chosen-message attack), which is sufficient for TLS 1.3 <code>CertificateVerify</code> handshakes over a unique connection transcript &mdash; but does <em>not</em> provide <strong>SUF-CMA</strong> against quantum adversaries (and ECDSA composites do not provide SUF-CMA classically).</li>
+        </ul>
+
+        <h2 id="checklist">4. Engineering migration checklist (commercial &amp; SaaS teams)</h2>
+        <ul class="checklist">
+          <li><b>Run a live TLS/crypto inventory.</b> Record every public endpoint, load balancer, internal service mesh, SSH bastion, and firmware/package signing key along with its algorithm and owner.</li>
+          <li><b>Turn on <code>X25519MLKEM768</code> on TLS 1.3 edges first.</b> Verify middlebox and CDN compatibility in staging before enforcing on production ingress.</li>
+          <li><b>Remove weak curves and legacy groups.</b> Strip deprecated Diffie-Hellman groups and non-approved TLS 1.2 cipher suites from edge configs.</li>
+          <li><b>Separate key exchange from PKI timelines.</b> Deploy hybrid key exchange immediately; track CA/vendor support for ML-DSA and composite certificates on a phased schedule.</li>
+          <li><b>Document non-upgradable hardware.</b> Hardware roots of trust and immutable firmware signatures often require replacement cycles; isolate them and add live weak-crypto alerting.</li>
+        </ul>
+
+        <div class="cta-box">
+          <h4>Verify your live external surface after hardening</h4>
+          <p>After enabling TLS 1.3 hybrid profiles and removing legacy endpoints, validate what an external attacker
+          actually sees &mdash; from headers and exposed services to API auth paths. You can also reduce third-party email
+          and identity exposure with encrypted accounts.</p>
+          <div class="cta-actions">
+            <a class="btn btn-primary btn-small" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer" data-tool="turbopentest">Check TurboPentest ↗</a>
+            <a class="btn btn-small" href="https://proton.me" target="_blank" rel="noopener noreferrer" data-tool="proton">Check Proton ↗</a>
+          </div>
+        </div>
+        <p class="muted" style="font-size:.78rem">
+          Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a
+          commission at no extra cost to you. Opinions and technical notes are independent.
+        </p>
+
+        <h2 id="sources">Primary sources</h2>
+        <ol class="refs">
+          <li>KPMG Regulatory Alert — &ldquo;NSA Advisory: Transition to Post-Quantum Cryptography&rdquo; (2026-12-23): <a href="https://kpmg.com/us/en/articles/2026/nsa-advisory-transition-to-post-quantum-cryptography-reg-alert.html" target="_blank" rel="noopener noreferrer">kpmg.com</a>.</li>
+          <li>NIST NCCoE — <em>Migration to Post-Quantum Cryptography FAQ</em> (updated 2026-12-23): <a href="https://pages.nist.gov/nccoe-migration-post-quantum-cryptography/FAQ/" target="_blank" rel="noopener noreferrer">pages.nist.gov</a>.</li>
+          <li>Encryption Consulting — &ldquo;NSA&apos;s PQC Action Plan, Part 2: Moving TLS to 1.3 with Post-Quantum Key Exchange&rdquo; (2026-12-24): <a href="https://www.encryptionconsulting.com/nsa-pqc-action-plan-tls-1-3-post-quantum/" target="_blank" rel="noopener noreferrer">encryptionconsulting.com</a>.</li>
+          <li>IETF Datatracker — <code>draft-ietf-tls-composite-mldsa-01</code>, &ldquo;Use of Composite ML-DSA in TLS 1.3&rdquo; (2026-12-21): <a href="https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/01/" target="_blank" rel="noopener noreferrer">datatracker.ietf.org</a>.</li>
+          <li>Covington Inside Privacy — &ldquo;U.S. Government Cybersecurity Agencies Urge Accelerated Transition to Post-Quantum Cryptography Amid Advances in Artificial Intelligence&rdquo; (2026-12-22): <a href="https://www.insideprivacy.com/cybersecurity-2/u-s-government-cybersecurity-agencies-urge-accelerated-transition-to-post-quantum-cryptography-amid-advances-in-artificial-intelligence/" target="_blank" rel="noopener noreferrer">insideprivacy.com</a>.</li>
+        </ol>
+
+        <nav class="post-footer-nav" aria-label="Field note navigation">
+          <a href="./vibe-coding-dast-checklist.html">← Previous: Vibe-coding security checklist</a>
+          <a href="../index.html#notes">All field notes →</a>
+        </nav>
+      </article>
+
+      <aside class="toc" aria-label="Table of contents">
+        <h4>In this note</h4>
+        <ol>
+          <li><a href="#tl-dr">TL;DR</a></li>
+          <li><a href="#six-actions">Six immediate NSA actions</a></li>
+          <li><a href="#rfc-10024">RFC 10024 hybrid groups</a></li>
+          <li><a href="#composite-mldsa">Composite ML-DSA in TLS 1.3</a></li>
+          <li><a href="#checklist">Migration checklist</a></li>
+          <li><a href="#sources">Primary sources</a></li>
+        </ol>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../scanner.html">MCP config scanner</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./2026-12-27-nsa-pqc-tls13-migration-checklist.html">NSA Dec 2026 PQC &amp; TLS 1.3</a></li>
+          <li><a href="./mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2026-12-27</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>
