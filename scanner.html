@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>MCP Config Security Scanner — Free, Client-Side, Zero Upload — AgentSec Stack</title>
+<meta name="description" content="Free MCP config security scanner for mcp.json and claude_desktop_config.json. Finds hardcoded secrets, unpinned npx / uvx / docker packages, http:// endpoints, broad filesystem mounts and dangerous auto-approve flags — 100% locally in your browser, nothing is uploaded.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/scanner.html">
+<meta name="theme-color" content="#07080a">
+<meta name="author" content="AgentSec Stack">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="MCP Config Security Scanner — Free, Client-Side, Zero Upload">
+<meta property="og:description" content="Paste your mcp.json or claude_desktop_config.json and get an A–F security grade with copyable fixes. Runs 100% in your browser — your config never leaves the device.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/scanner.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MCP Config Security Scanner — Free, Client-Side, Zero Upload">
+<meta name="twitter:description" content="Grade your MCP config A–F: secrets, unpinned packages, http:// endpoints, broad mounts, dangerous auto-approve flags. Nothing leaves your browser.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./assets/styles.css">
+<link rel="stylesheet" href="./assets/scanner.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="./index.html#tools">Tools</a>
+      <a href="./index.html#estimator">Risk Estimator</a>
+      <a href="./scanner.html" aria-current="page">Scanner</a>
+      <a href="./index.html#notes">Field Notes</a>
+      <a href="./index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-topline">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span>&nbsp; FREE TOOL // CLIENT-SIDE // 2026-12-26</p>
+        <p class="eyebrow" style="color:var(--muted)">MCP CONFIG &amp; AI AGENT SECURITY SCANNER</p>
+      </div>
+      <h1>
+        MCP Config Scanner
+        <span class="thin">Find exposed secrets, unpinned packages and dangerous auto-approve flags in mcp.json &amp; claude_desktop_config.json</span>
+      </h1>
+      <p class="lede">
+        Paste the config your AI client uses for MCP servers. In one pass you get an A–F security grade, a 0–100 score,
+        findings grouped by severity with the server name and line number, and a copyable fixed snippet for every issue.
+        Static analysis only — fast, deterministic and free.
+      </p>
+      <div class="trust-bar" role="note" aria-label="Privacy guarantee">
+        <span class="trust-icon" aria-hidden="true">&#128274;</span>
+        <div>
+          <b>Runs 100% locally in your browser — pasted configs never leave your device.</b>
+          <span class="trust-sub">No upload, no storage, no analytics, no cookies. A Content-Security-Policy on this page blocks network requests to any other origin, so even a bug in the scanner could not send your config anywhere. Close the tab and the config is gone.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 01 SCANNER -->
+  <section class="section" id="scan" aria-labelledby="scan-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">01 // Scan</p>
+        <h2 id="scan-title">Grade your MCP config in one click</h2>
+        <p class="sub">Accepts Claude Desktop / Cursor / Cline <code>mcpServers</code> configs, VS Code <code>servers</code> configs (mcp.json) and bare server maps. Comments and trailing commas are tolerated.</p>
+      </div>
+
+      <div class="scanner-grid">
+        <form class="panel scanner-form" id="scanner-form" autocomplete="off" novalidate>
+          <div class="panel-head">
+            <label class="panel-title" for="config-input">Paste your config</label>
+            <span class="mono dim" id="input-stats">0 lines · 0 B · local only</span>
+          </div>
+          <p class="muted small">Typical locations: <code>~/.cursor/mcp.json</code>, <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>, <code>.vscode/mcp.json</code>.</p>
+          <textarea id="config-input" name="config-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" placeholder='{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/you/projects"]
+    }
+  }
+}' aria-label="MCP configuration JSON"></textarea>
+          <div class="scanner-actions">
+            <button class="btn btn-primary" type="button" id="scan-btn">Scan config</button>
+            <button class="btn btn-small" type="button" id="load-vulnerable">Load sample vulnerable config</button>
+            <button class="btn btn-small" type="button" id="load-hardened">Load hardened example</button>
+            <label class="btn btn-small file-btn" for="file-input">Choose file…<input type="file" id="file-input" accept=".json,.jsonc,.txt,application/json,text/plain" hidden></label>
+            <button class="btn btn-small" type="button" id="clear-btn">Clear</button>
+          </div>
+          <p class="hint mono dim">⌘ / Ctrl + Enter scans · nothing is uploaded or saved</p>
+        </form>
+
+        <div class="result scanner-summary result-empty" id="scanner-summary" aria-live="polite">
+          <p class="eyebrow">Security grade</p>
+          <p class="result-desc">Paste a config on the left and press <strong>Scan config</strong> — or load the sample vulnerable config to see what the report looks like.</p>
+          <ol class="empty-steps">
+            <li>Nothing leaves this tab: no upload, no localStorage, no cookies.</li>
+            <li>Secrets are masked in the report — copy buttons never repeat the raw value.</li>
+            <li>Every finding includes a copyable fixed snippet.</li>
+          </ol>
+        </div>
+      </div>
+
+      <noscript>
+        <div class="disclosure" style="margin-top:18px">
+          <div>
+            <strong>JavaScript is off</strong><br>
+            The scanner is 100% client-side JavaScript and needs JavaScript enabled to run. Nothing would be uploaded even with it on — the page has no server component.
+          </div>
+        </div>
+      </noscript>
+    </div>
+  </section>
+
+  <!-- FINDINGS (rendered by scanner.js) -->
+  <section class="section" id="findings-section" aria-labelledby="findings-title" hidden>
+    <div class="wrap">
+      <div class="section-head findings-head">
+        <div>
+          <p class="eyebrow">02 // Findings</p>
+          <h2 id="findings-title">What the scanner found</h2>
+          <p class="sub" id="findings-count">—</p>
+        </div>
+      </div>
+      <div id="findings" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- CHECKS -->
+  <section class="section" id="checks" aria-labelledby="checks-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">03 // Coverage</p>
+        <h2 id="checks-title">Seven checks, tuned for real MCP configs</h2>
+        <p class="sub">Each rule maps to a way real agent setups get compromised — leaked keys in shared configs, supply-chain swaps behind unpinned packages, and over-privileged servers with no approval gate.</p>
+      </div>
+      <div class="checks-grid">
+        <div class="rule-card">
+          <span class="rule-num">01</span>
+          <div>
+            <h3>Hardcoded secrets &amp; tokens</h3>
+            <p>OpenAI / Anthropic <code>sk-</code> keys, GitHub <code>ghp_</code> PATs, Slack <code>xoxb-</code> tokens, AWS <code>AKIA…</code> keys, Google API keys, JWTs, <code>Bearer</code> / <code>Basic</code> headers, passwords and credentialed connection strings. Values are masked before they reach the report.</p>
+          </div>
+        </div>
+        <div class="rule-card">
+          <span class="rule-num">02</span>
+          <div>
+            <h3>Unpinned package execution</h3>
+            <p><code>npx</code>, <code>bunx</code>, <code>pnpm dlx</code>, <code>yarn dlx</code>, <code>npm exec</code>, <code>uvx</code> / <code>uv tool run</code>, <code>pipx run</code> and <code>docker run</code> images that use <code>@latest</code> / <code>:latest</code> or have no version pin or digest.</p>
+          </div>
+        </div>
+        <div class="rule-card">
+          <span class="rule-num">03</span>
+          <div>
+            <h3>Plaintext http:// endpoints</h3>
+            <p>Remote <code>http://</code> or <code>ws://</code> URLs (localhost and 127.x are exempt). Every tool call and Authorization header would travel in cleartext — the transport risk behind several 2026 MCP advisories.</p>
+          </div>
+        </div>
+        <div class="rule-card">
+          <span class="rule-num">04</span>
+          <div>
+            <h3>Overly broad filesystem access</h3>
+            <p>Mounts or args rooted at <code>/</code>, <code>/Users</code>, <code>/home</code>, <code>~</code>, <code>C:\</code>, <code>/etc</code> and other system folders — and credential stores like <code>~/.ssh</code>, <code>~/.aws</code>, <code>~/.kube</code> or the Docker socket (<code>/var/run/docker.sock</code>).</p>
+          </div>
+        </div>
+        <div class="rule-card">
+          <span class="rule-num">05</span>
+          <div>
+            <h3>Dangerous execution &amp; auto-approval</h3>
+            <p><code>--dangerously-*</code> flags, <code>autoApprove: ["*"]</code>, <code>allowAll: true</code>, <code>shell: true</code>, <code>sudo</code>, <code>--privileged</code>, <code>--no-sandbox</code>, disabled TLS verification (<code>NODE_TLS_REJECT_UNAUTHORIZED=0</code>) and <code>curl … | sh</code>.</p>
+          </div>
+        </div>
+        <div class="rule-card">
+          <span class="rule-num">06</span>
+          <div>
+            <h3>Excessive servers without allowlist</h3>
+            <p>Six or more enabled MCP servers with no per-server tool allowlist (<code>allowedTools</code> / <code>enabledTools</code>), or twelve+ enabled servers regardless — every tool of every server is callable from one prompt.</p>
+          </div>
+        </div>
+        <div class="rule-card">
+          <span class="rule-num">07</span>
+          <div>
+            <h3>Secrets inline in args</h3>
+            <p>Credentials passed as CLI arguments (<code>--api-key sk-…</code>, <code>--token=…</code>) or embedded in a connection string instead of being injected through <code>env</code> or a secret store.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NEXT STEPS / AFFILIATE CTAS -->
+  <section class="section" id="next-steps" aria-labelledby="next-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">04 // Fix it for real</p>
+        <h2 id="next-title">From a clean config to a guarded agent runtime</h2>
+        <p class="sub">The scanner is static: it reads the file, not the behaviour. These tools cover the parts a config review cannot — runtime policy, repo-wide secret scanning and an external test.</p>
+      </div>
+
+      <div class="disclosure" role="note" aria-label="Affiliate disclosure">
+        <div>
+          <strong>Disclosure</strong><br>
+          Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.
+        </div>
+        <span class="mode" data-link-mode>Loading link config…</span>
+      </div>
+
+      <div class="cta-cards">
+        <a class="cta-card" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer" data-tool="hol-guard">
+          <div class="kicker"><span class="num">PICK 01</span><span>Runtime policy layer</span></div>
+          <h3>HOL Guard</h3>
+          <p>Put an allow / ask / block gate in front of every MCP tool call and keep reviewable receipts. Guard Local is free, open source and runs offline, with adapters for Codex, Claude Code, Cursor, Gemini CLI and OpenClaw — the direct answer to a config full of <code>autoApprove: ["*"]</code>.</p>
+          <span class="price">Free local (open source) · Cloud from $8/mo</span>
+          <span class="cta-link" style="margin-top:10px">hol.org/guard ↗</span>
+        </a>
+        <a class="cta-card" href="https://jikida.io" target="_blank" rel="noopener noreferrer" data-tool="jikida">
+          <div class="kicker"><span class="num">PICK 02</span><span>Repo &amp; secret scan</span></div>
+          <h3>Jikida.io</h3>
+          <p>If the scanner found a key, assume it is in git history too. Jikida scans GitHub / GitLab repos for exposed secrets, adds a live-site pentest and ships an MCP server plus agent skill for Claude Code, Cursor and Windsurf. Free tier: one repo scan and one site pentest.</p>
+          <span class="price">Free tier · from $15/mo billed yearly</span>
+          <span class="cta-link" style="margin-top:10px">jikida.io ↗</span>
+        </a>
+        <a class="cta-card" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer" data-tool="turbopentest">
+          <div class="kicker"><span class="num">PICK 03</span><span>External pentest</span></div>
+          <h3>TurboPentest</h3>
+          <p>When your agent stack or the app behind it needs proof for a customer or auditor: an agentic pentest with 14 recon tools and 4–20 AI agents validating real exploits, returning a prioritized report with proof-of-concept and a signed attestation letter — typically in hours.</p>
+          <span class="price">From $99 per pentest ($99 / $299 / $699)</span>
+          <span class="cta-link" style="margin-top:10px">turbopentest.com ↗</span>
+        </a>
+        <a class="cta-card" href="https://decloak.dev" target="_blank" rel="noopener noreferrer" data-tool="decloak">
+          <div class="kicker"><span class="num">PICK 04</span><span>Web surface scan</span></div>
+          <h3>Decloak</h3>
+          <p>If an MCP server of yours is exposed on the web, point Decloak at the URL: an 8-layer surface scan in about 15 seconds covering headers, JavaScript CVEs, third-party domains, DNS/TLS and server CVEs. Enterprise adds active DAST and sandboxed AI pentesting.</p>
+          <span class="price">Free scan · paid plans from $39/mo</span>
+          <span class="cta-link" style="margin-top:10px">decloak.dev ↗</span>
+        </a>
+      </div>
+      <p class="update-note">Prices are published starting prices checked 2026-12-26; vendor capability claims come from each product's own documentation. Affiliate availability never changes scanner results.</p>
+    </div>
+  </section>
+
+  <!-- PRO WAITLIST (honest, not built) -->
+  <section class="section" id="alerts" aria-labelledby="alerts-title">
+    <div class="wrap">
+      <div class="panel cta-box">
+        <p class="eyebrow">05 // Coming soon — not for sale</p>
+        <h2 id="alerts-title">Real-time CI / Slack alerts when a config fails this scan</h2>
+        <p class="muted">
+          A hosted version of this scanner — run it on every pull request that touches <code>mcp.json</code>, fail the
+          check on Critical findings, and post the diff to Slack — is <strong>not built yet</strong>. There is no
+          payment wall here and this page collects no email addresses or waitlist data. If you want it, tell us on
+          GitHub: open an issue or star / watch the repository and you will see the launch commit.
+        </p>
+        <div class="cta-actions">
+          <a class="btn btn-primary btn-small" href="https://github.com/ca542023/ai-sec-stack/issues/new?title=MCP+Scanner+Pro+waitlist+%E2%80%94+CI+%2F+Slack+alerts&amp;body=I%27d+use+real-time+CI%2FSlack+alerts+for+the+MCP+config+scanner.+My+use+case%3A+" target="_blank" rel="noopener noreferrer">Request CI/Slack alerts on GitHub ↗</a>
+          <a class="btn btn-small" href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Star / watch the repo ↗</a>
+          <a class="btn btn-small" href="./posts/vibe-coding-dast-checklist.html">Read the pre-deploy checklist</a>
+        </div>
+        <p class="mono dim" style="font-size:.68rem;margin:14px 0 0">Status: Coming soon — watch the repo for launch. No email address is collected on this page.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- METHOD -->
+  <section class="section" id="method" aria-labelledby="method-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">06 // Method &amp; limits</p>
+        <h2 id="method-title">How the score, the grade and the privacy work</h2>
+      </div>
+      <div class="two-col">
+        <div class="panel">
+          <h3>Scoring</h3>
+          <p class="muted" style="font-size:.86rem;margin-top:0">Every finding subtracts from 100; the grade follows the score, except that <strong>any Critical finding makes the grade F</strong>.</p>
+          <table class="deduct-table">
+            <thead><tr><th scope="col">Severity</th><th scope="col">Example</th><th scope="col">Points</th></tr></thead>
+            <tbody>
+              <tr><td>Critical</td><td>hardcoded secret, sudo, wildcard autoApprove, ~/.ssh or Docker socket</td><td>−35 · grade F</td></tr>
+              <tr><td>High</td><td>unpinned npx/docker, http:// remote endpoint, / or ~ mount, shell: true</td><td>−18</td></tr>
+              <tr><td>Medium</td><td>6+ servers without allowlist, http:// to a LAN host</td><td>−9</td></tr>
+              <tr><td>Low</td><td>minor hygiene notes (reserved)</td><td>−4</td></tr>
+              <tr><td>Note</td><td>no servers found, info only</td><td>0</td></tr>
+            </tbody>
+          </table>
+          <ul class="grade-scale">
+            <li><span class="g grade-A">A</span> 90–100 · Hardened, no Critical findings</li>
+            <li><span class="g grade-B">B</span> 80–89 · Solid — minor gaps</li>
+            <li><span class="g grade-C">C</span> 70–79 · Needs work</li>
+            <li><span class="g grade-D">D</span> 55–69 · Risky</li>
+            <li><span class="g grade-F">F</span> below 55, or any Critical finding</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Privacy, and what this is not</h3>
+          <ul class="limits-list">
+            <li><strong>Nothing is transmitted.</strong> The analysis runs in JavaScript in this tab. The page's Content-Security-Policy only allows <code>connect-src 'self'</code>, so the scan cannot reach another origin; the only request the page makes is for the static <code>links.json</code> that labels partner links.</li>
+            <li><strong>Nothing is stored.</strong> No localStorage, no cookies, no history entry with your config, no analytics script. Closing the tab discards everything.</li>
+            <li><strong>Secrets stay masked.</strong> Findings show first 4 / last 4 characters only; copyable fixes reference <code>${env:NAME}</code> instead of the value.</li>
+            <li><strong>Static, pattern-based review.</strong> It reads the config text only. It cannot see runtime behaviour, the actual tool list a remote server exposes, or CVEs in a pinned version. A grade of A is not a security guarantee.</li>
+            <li><strong>Not affiliated.</strong> No employer, client or product vendor influenced the rules or ranking.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>
+          Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a
+          commission at no extra cost to you. Opinions and technical notes are independent.
+        </p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="./index.html#tools">Top 5 tools</a></li>
+          <li><a href="./index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="./scanner.html">MCP config scanner</a></li>
+          <li><a href="./index.html#notes">Field notes</a></li>
+          <li><a href="./index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./posts/mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./posts/ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./posts/vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Sitemap · robots.txt · links.json</span>
+    </div>
+  </div>
+</footer>
+
+<script src="./assets/scanner-core.js" defer></script>
+<script src="./assets/scanner.js" defer></script>
+<script src="./assets/app.js" data-links="./links.json" defer></script>
+</body>
+</html>
