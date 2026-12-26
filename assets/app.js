@@ -186,7 +186,7 @@
 
       var tdLink = el('td', 'cell-link');
       tdLink.setAttribute('data-label', 'Link');
-      var a = el('a', 'btn btn-primary btn-small', 'Visit site ↗');
+      var a = el('a', 'btn btn-primary btn-small', 'Visit ↗');
       a.href = t.official_url;
       a.setAttribute('data-tool', t.tool_id);
       tdLink.appendChild(a);
