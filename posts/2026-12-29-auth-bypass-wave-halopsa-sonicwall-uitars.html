@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dec 28 Auth-Bypass Wave: Halo2Shell, SonicWall SMA 1000 KEV, UI-TARS &amp; Cacti — AgentSec Stack</title>
+<meta name="description" content="Tuesday Web &amp; API Security field note covering HaloPSA Halo2Shell (CVE-2026-160777), SonicWall SMA 1000 (CVE-2026-152654, CISA KEV), ByteDance UI-TARS MCP (CVE-2026-81735), Cacti (GHSA-qpc4-4j9q-wc9g), and ECC CVE-2026-160584.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/2026-12-29-auth-bypass-wave-halopsa-sonicwall-uitars.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="Dec 28 Auth-Bypass Wave: Halo2Shell, SonicWall SMA 1000 KEV, UI-TARS &amp; Cacti">
+<meta property="og:description" content="Four alternate-path auth bypasses and open HTTP bindings hitting APIs, gateways, and MCP servers — with verified patch targets and DAST checks.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/2026-12-29-auth-bypass-wave-halopsa-sonicwall-uitars.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Dec 28 Auth-Bypass Wave: Halo2Shell, SonicWall SMA 1000 KEV, UI-TARS &amp; Cacti">
+<meta name="twitter:description" content="Dec 29, 2026 Web/API &amp; AppSec brief: CVE-2026-160777, CVE-2026-152654, CVE-2026-81735, GHSA-qpc4-4j9q-wc9g, CVE-2026-160584.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Dec 28 Auth-Bypass Wave: Halo2Shell, SonicWall SMA 1000 KEV, UI-TARS & Cacti",
+  "datePublished": "2026-12-29",
+  "dateModified": "2026-12-29",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/2026-12-29-auth-bypass-wave-halopsa-sonicwall-uitars.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../scanner.html">Scanner</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 06 // WEB &amp; API SECURITY // 2026-12-29</p>
+      <h1>Dec 28 Auth-Bypass Wave: Halo2Shell, SonicWall SMA 1000 KEV, UI-TARS &amp; Cacti</h1>
+      <p class="post-summary">
+        Over a single 24-hour window, four separate advisories converged on the same root failure: authentication
+        checks enforced on a fragile request property — an import flag, an alternate REST path, a mislabeled HTTP
+        bind address, or a trailing filename in PATH_INFO — rather than at a single trusted boundary.
+      </p>
+      <div class="post-meta">
+        <span>Published 2026-12-29</span>
+        <span>~8 min read</span>
+        <span>CVE-2026-160777 · CVE-2026-152654 · CVE-2026-81735 · GHSA-qpc4-4j9q-wc9g</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="tl-dr">TL;DR</h2>
+        <ul>
+          <li><strong>HaloPSA <code>Halo2Shell</code> (<code>CVE-2026-160777</code>, CVSS 3.1 9.8 / 4.0 9.3, CWE-288):</strong> unauthenticated <code>POST /api/Tickets</code> with <code>_isimport</code> and <code>_importtype=slack</code> bypasses auth and reaches arbitrary SQL via <code>extra_actions</code> / <code>sqllookup</code>, chaining to admin API creation and SYSTEM RCE via <code>wkhtmltoimage</code>. Hosted instances were taken offline Dec 27; self-hosted deployments are actively exploited.</li>
+          <li><strong>SonicWall SMA 1000 (<code>CVE-2026-152654</code>, CVSS 3.0 9.8, CWE-288):</strong> added to <strong>CISA KEV on Dec 28, 2026</strong> (due Dec 31 under BOD 26-04). Remote unauthenticated management REST API auth bypass on 6210/7210/8200v running <code>12.4.3-03670</code> or earlier <code>12.4.x</code>; fixed in <code>12.4.3-04052</code>. Discovered by Anthropic Defense Threats.</li>
+          <li><strong>ByteDance <code>UI-TARS-desktop</code> MCP (<code>CVE-2026-81735</code>, CVSS 3.1 10.0, VulnCheck KEV):</strong> README says default HTTP bind is <code>localhost</code>, but <code>startServer.ts</code> binds <code>::</code> (all interfaces) with no auth, exposing <code>run_command</code>. Fix is source-only (repo archived Nov 9; npm <code>@latest</code> still vulnerable). Patch also omits DNS rebinding checks (<code>GHSA-h392-jwjc-v348</code>, CVSS 9.6, unpatched).</li>
+          <li><strong>Cacti <code>1.2.0&ndash;1.2.31</code> (<code>GHSA-qpc4-4j9q-wc9g</code>, CVSS 9.8 / 8.1):</strong> on nginx + PHP-FPM without file-existence checks, requesting <code>/cacti/user_admin.php/logout.php/</code> executes <code>user_admin.php</code> while Cacti checks the trailing <code>logout.php</code> and skips login.</li>
+          <li><strong><code>ECC</code> (<code>ecc-universal</code>) <code>1.10.0 &lt; 2.2.2</code> (<code>CVE-2026-160584</code>, CVSS 3.1 7.5):</strong> unsanitized MCP server names inserted into <code>ECC_MCP_RECONNECT_COMMAND</code> in <code>scripts/hooks/mcp-health-check.js</code> allow OS command injection via prompt injection.</li>
+        </ul>
+
+        <h2 id="pattern">1. One mistake, four ecosystems: fragile auth predicates</h2>
+        <p>
+          Every vulnerability in today&rsquo;s wave skips authentication not by cracking a cryptographic token, but by
+          routing around the check via caller-controlled metadata:
+        </p>
+        <table>
+          <thead>
+            <tr><th>Target</th><th>ID</th><th>Bypass mechanism</th><th>Patch / Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>HaloPSA</td><td><code>CVE-2026-160777</code></td><td>Caller-supplied Slack import flags (<code>_isimport</code>, <code>_importtype=slack</code>) on <code>POST /api/Tickets</code></td><td><code>2.250.115</code> / beta <code>2.264.9</code>; WAF block <code>POST /api/tickets</code> &amp; <code>/api/kbarticle/vote</code></td></tr>
+            <tr><td>SonicWall SMA 1000</td><td><code>CVE-2026-152654</code></td><td>Alternate-path auth bypass (CWE-288) in management REST API</td><td><code>12.4.3-04052</code> hotfix (KEV due Dec 31)</td></tr>
+            <tr><td>UI-TARS MCP</td><td><code>CVE-2026-81735</code><br><code>GHSA-h392-jwjc-v348</code></td><td>Default bind <code>::</code> instead of loopback + missing <code>Host</code> validation</td><td>Run <strong>stdio only</strong> or remove; never pass <code>--port</code>/<code>--host</code></td></tr>
+            <tr><td>Cacti</td><td><code>GHSA-qpc4-4j9q-wc9g</code></td><td><code>PATH_INFO</code> tail <code>/logout.php/</code> tricks auth check while executing <code>user_admin.php</code></td><td>Apply nginx file check + <code>cgi.fix_pathinfo=0</code></td></tr>
+            <tr><td>ECC (<code>ecc-universal</code>)</td><td><code>CVE-2026-160584</code></td><td>Unsanitized MCP server name in <code>mcp-health-check.js</code> <code>spawnSync</code></td><td>Upgrade to <code>2.2.2+</code></td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="ui-tars-deep">2. Docs say localhost, code binds <code>::</code></h2>
+        <p>
+          Pluto Security&rsquo;s December 28 write-up on <code>CVE-2026-81735</code> is a textbook reminder to verify
+          actual socket bindings rather than trusting README defaults. Although the UI-TARS documentation stated that
+          HTTP mode defaults to <code>localhost</code>, the server entry point used <code>host || '::'</code> —
+          exposing <code>run_command</code> (<code>execAsync</code>) to every IPv4 and IPv6 interface without
+          authentication. Because the upstream repository was archived read-only on November 9, 2026, npm
+          <code>@latest</code> still installs the vulnerable package. Even if you build from source to bind loopback,
+          <code>GHSA-h392-jwjc-v348</code> leaves DNS rebinding wide open because the server never validates the
+          <code>Host</code> header.
+        </p>
+
+        <div class="callout">
+          <h4>Defensive rule: bind, authenticate, and canonicalize</h4>
+          <p>
+            Never rely on caller flags (<code>_isimport</code>), trailing URL suffixes (<code>logout.php</code>), or
+            README claims to decide whether a request is trusted. Resolve the executed handler path canonically, reject
+            unexpected <code>Host</code> headers on local HTTP bridges, and verify open sockets with
+            <code>ss -tlnp</code> or <code>lsof -i</code> in CI.
+          </p>
+        </div>
+
+        <h2 id="dast-checklist">3. DAST &amp; AppSec test checklist for this week</h2>
+        <ol>
+          <li><strong>Import &amp; feature flags:</strong> replay anonymous <code>POST</code> requests with vendor import flags or alternate content types on public API endpoints to verify auth middleware runs unconditionally.</li>
+          <li><strong><code>PATH_INFO</code> confusion:</strong> append known public filenames (e.g., <code>/logout.php/</code>, <code>/health</code>) to authenticated admin routes and confirm your reverse proxy checks file existence before forwarding to PHP/app workers.</li>
+          <li><strong>Local HTTP MCP audit:</strong> scan dev workstations and runners for listeners bound to <code>0.0.0.0</code> or <code>::</code>; test loopback MCP servers with a foreign <code>Host</code> and <code>Origin</code> header to catch DNS rebinding.</li>
+          <li><strong>CISA KEV sweep:</strong> check edge appliances (including SonicWall SMA 1000 <code>12.4.x</code>) against <code>12.4.3-04052</code> and confirm management interfaces are unreachable from the internet.</li>
+          <li><strong>Post-patch persistence check:</strong> as Field Effect warned for HaloPSA, patching does <em>not</em> remove API keys, admin accounts, or scheduled tasks created before the fix — audit for unexpected API apps and credentials.</li>
+        </ol>
+
+        <p>
+          To check local MCP configs for risky HTTP exposure before pushing code, run our client-side
+          <a href="../scanner.html">MCP Config Scanner</a> (100% in-browser). For automated DAST and external
+          verification against live web/API endpoints, see
+          <a data-tool="turbopentest" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer">TurboPentest</a>.
+          For runtime guardrails around MCP tool calls, check
+          <a data-tool="hol-guard" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">HOL Guard</a>.
+        </p>
+
+        <h2 id="sources">Primary sources</h2>
+        <ul>
+          <li>CVE.org: <a href="https://www.cve.org/CVERecord?id=CVE-2026-160777" target="_blank" rel="noopener noreferrer">CVE-2026-160777 (HaloPSA auth bypass / SQLi)</a></li>
+          <li>The Hacker News (Dec 28, 2026): <a href="https://thehackernews.com/2026/12/halo-takes-its-entire-hosted-psa.html" target="_blank" rel="noopener noreferrer">Halo Takes Its Entire Hosted PSA Platform Offline</a></li>
+          <li>BleepingComputer (Dec 28, 2026): <a href="https://www.bleepingcomputer.com/news/security/halopsa-urges-self-hosted-users-to-go-offline-amid-zero-day-attacks/" target="_blank" rel="noopener noreferrer">HaloPSA urges self-hosted users to go offline amid zero-day attacks</a></li>
+          <li>HOL Blog (Dec 28, 2026): <a href="https://hol.org/blog/sonicwall-sma1000-152654-auth-bypass" target="_blank" rel="noopener noreferrer">CVE-2026-152654 in SonicWall SMA 1000 (CISA KEV)</a></li>
+          <li>Pluto Security (Dec 28, 2026): <a href="https://pluto.security/blog/cvss-10-in-bytedance/" target="_blank" rel="noopener noreferrer">TARS Wars: UI-TARS CVE-2026-81735 Is Under Attack</a></li>
+          <li>The Hacker News (Dec 28, 2026): <a href="https://thehackernews.com/2026/12/critical-cacti-flaw-lets-attackers.html" target="_blank" rel="noopener noreferrer">Critical Cacti Flaw (GHSA-qpc4-4j9q-wc9g)</a></li>
+          <li>SOKK Advisories: <a href="https://advisory.sokk.inn.no/cves/CVE-2026-160584" target="_blank" rel="noopener noreferrer">CVE-2026-160584 (ECC mcp-health-check Command Injection)</a></li>
+        </ul>
+
+      </article>
+
+      <aside class="post-sidebar">
+        <div class="sidebar-card">
+          <h4>Related tools</h4>
+          <p class="muted" style="font-size:.82rem">
+            Links below come from <code>links.json</code>. Affiliate links are marked when active.
+          </p>
+          <p style="margin-top:10px">
+            <a class="btn primary" style="width:100%;justify-content:center" data-tool="turbopentest" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer">TurboPentest ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" data-tool="hol-guard" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">HOL Guard ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" href="../scanner.html">Run MCP Config Scanner</a>
+          </p>
+        </div>
+        <div class="sidebar-card">
+          <h4>On this page</h4>
+          <ul>
+            <li><a href="#tl-dr">TL;DR</a></li>
+            <li><a href="#pattern">1. Fragile auth predicates</a></li>
+            <li><a href="#ui-tars-deep">2. Docs vs socket bind</a></li>
+            <li><a href="#dast-checklist">3. DAST &amp; AppSec checklist</a></li>
+            <li><a href="#sources">Primary sources</a></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../scanner.html">MCP config scanner</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./2026-12-29-auth-bypass-wave-halopsa-sonicwall-uitars.html">Dec 28 auth-bypass wave</a></li>
+          <li><a href="./2026-12-28-agentic-flow-cve-masif-mcp-error-leaks.html">Agentic-Flow, stderr leaks &amp; MASIF</a></li>
+          <li><a href="./2026-12-27-nsa-pqc-tls13-migration-checklist.html">NSA Dec 2026 PQC &amp; TLS 1.3</a></li>
+          <li><a href="./mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2026-12-29</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>
