@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud IAM &amp; Kubernetes Trust Gaps: GKE actAs, AKS CVSS 10.0, Agent Mesh STS &amp; Prometheus — AgentSec Stack</title>
+<meta name="description" content="Wednesday Cloud, Kubernetes, IAM &amp; Zero Trust field note covering GKE GCP-2026-097 (actAs bypass), Azure AKS CVE-2026-33105/83938/136558, Google Agent Mesh CVE-2026-158229, Prometheus CVE-2026-119566, and Gmail-MCP-Server CVE-2026-161558.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/2026-12-30-cloud-iam-k8s-agentmesh-zero-trust.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="Cloud IAM &amp; Kubernetes Trust Gaps: GKE actAs, AKS CVSS 10.0, Agent Mesh STS &amp; Prometheus">
+<meta property="og:description" content="Why workload identity, node service accounts, and redirect-following collectors collapse Zero Trust boundaries when audience and actAs checks are missing.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/2026-12-30-cloud-iam-k8s-agentmesh-zero-trust.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cloud IAM &amp; Kubernetes Trust Gaps: GKE, AKS, Agent Mesh &amp; Prometheus">
+<meta name="twitter:description" content="Dec 30, 2026 Cloud/K8s/IAM brief: GCP-2026-097, CVE-2026-33105, CVE-2026-158229, CVE-2026-119566, CVE-2026-161558.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Cloud IAM & Kubernetes Trust Gaps: GKE actAs, AKS CVSS 10.0, Agent Mesh STS & Prometheus",
+  "datePublished": "2026-12-30",
+  "dateModified": "2026-12-30",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/2026-12-30-cloud-iam-k8s-agentmesh-zero-trust.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../scanner.html">Scanner</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 07 // CLOUD, K8S &amp; IAM // 2026-12-30</p>
+      <h1>Cloud IAM &amp; Kubernetes Trust Gaps: GKE actAs, AKS CVSS 10.0, Agent Mesh STS &amp; Prometheus</h1>
+      <p class="post-summary">
+        Zero Trust collapses the moment an intermediary mints, attaches, or forwards a cloud credential without
+        checking who asked for it. This week&rsquo;s advisories show that exact failure across GKE node pools, Azure
+        AKS, Google Agent Mesh STS, and Prometheus <code>remote_write</code> — alongside a high-severity path
+        traversal in <code>Gmail-MCP-Server</code>.
+      </p>
+      <div class="post-meta">
+        <span>Published 2026-12-30</span>
+        <span>~8 min read</span>
+        <span>GCP-2026-097 · CVE-2026-33105 · CVE-2026-158229 · CVE-2026-119566 · CVE-2026-161558</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="tl-dr">TL;DR</h2>
+        <ul>
+          <li><strong>GKE <code>GCP-2026-097</code> (High, no CVE):</strong> principals with <code>container.clusters.update</code> or <code>ComputeClass</code> write rights could attach <em>any</em> project IAM service account to auto-created nodes without holding <code>iam.serviceAccounts.actAs</code>. The fix is <strong>opt-in</strong> — for ComputeClasses, upgrade first (<code>1.34.13-gke.1051000</code>, <code>1.35.10-gke.1122000</code>, <code>1.36.5-gke.2262000</code>, or <code>1.37.2-gke.1042000</code>+) and then enable the service account permission check.</li>
+          <li><strong>Google Agent Mesh (<code>CVE-2026-158229</code> / <code>GHSA-rmcx-m3hv-pcw4</code>, CVSS 4.0 8.6):</strong> versions <code>v0.1.0-rc.9&ndash;v0.2.0</code> accepted caller-supplied JWT <code>audience</code> values verbatim on <code>POST /sts/token</code> when an egress destination pinned no audience, letting an enrolled node mint border JWTs trusted by another destination&rsquo;s GCP Workload Identity Pool or <code>sts.amazonaws.com</code>. Fixed in <strong><code>v0.3.0</code></strong>.</li>
+          <li><strong>Azure Kubernetes Service &amp; Config Service (updated Dec 29):</strong> Microsoft published critical elevation-of-privilege records <code>CVE-2026-33105</code> (CVSS 3.1 10.0, CWE-285), <code>CVE-2026-83938</code> (CVSS 3.1 10.0, CWE-306), and <code>CVE-2026-136558</code> (CVSS 3.1 9.9, CWE-863, affected <code>1.0 &lt; v5</code>).</li>
+          <li><strong>Prometheus <code>&lt;= 3.15.1</code> (<code>CVE-2026-119566</code>, CVSS 6.3):</strong> <code>remote_write</code> follows cross-host 3xx redirects while forwarding Azure AD or Google IAM bearer tokens, letting a rogue or hijacked endpoint capture and replay cloud tokens.</li>
+          <li><strong><code>Gmail-MCP-Server</code> <code>1.1.10&ndash;1.1.11</code> (<code>CVE-2026-161558</code>, CVSS 4.0 8.7):</strong> unsanitized attachment filenames in <code>download_attachment</code> allow <code>../</code> path traversal outside <code>savePath</code>, enabling overwrites of shell startup scripts via malicious email attachments.</li>
+        </ul>
+
+        <h2 id="matrix">1. Where identity federation broke this week</h2>
+        <table>
+          <thead>
+            <tr><th>Platform</th><th>ID</th><th>Root failure</th><th>Fix / Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Google GKE</td><td><code>GCP-2026-097</code></td><td>Missing <code>iam.serviceAccounts.actAs</code> check on node auto-provisioning &amp; ComputeClasses</td><td>Upgrade control plane + <strong>enable opt-in check</strong></td></tr>
+            <tr><td>Google Agent Mesh</td><td><code>CVE-2026-158229</code></td><td>Caller-controlled <code>audience</code> minted into signed border JWTs</td><td>Upgrade to <strong><code>v0.3.0+</code></strong></td></tr>
+            <tr><td>Microsoft AKS</td><td><code>CVE-2026-33105</code><br><code>CVE-2026-83938</code><br><code>CVE-2026-136558</code></td><td>Improper / missing authz &amp; authn in AKS &amp; K8s Configuration Service</td><td>Track MSRC advisories; restrict cluster control-plane exposure</td></tr>
+            <tr><td>Prometheus</td><td><code>CVE-2026-119566</code></td><td>Azure AD / Google IAM bearer token forwarded across 3xx redirects</td><td>Pin <code>remote_write</code> targets; block unexpected cross-host redirects</td></tr>
+            <tr><td>Gmail-MCP-Server</td><td><code>CVE-2026-161558</code></td><td>Path traversal (<code>../</code>) in <code>download_attachment</code> filename</td><td>Canonicalize target path under <code>savePath</code>; patch / isolate</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="agentmesh-gke">2. Two subtle IAM bugs worth testing in your own clusters</h2>
+        <p>
+          <strong>Caller-chosen token audiences (<code>CVE-2026-158229</code>).</strong> Modern workload identity relies
+          on short-lived federated JWTs scoped strictly to an <code>aud</code> claim. In Google Agent Mesh
+          <code>v0.2.0</code> and earlier, <code>resolveEgressAudience</code> trusted the caller&rsquo;s requested
+          audience whenever the egress rule left it unpinned. An attacker could therefore ask a broker-less route to
+          mint a signed token carrying another destination&rsquo;s pinned audience — bypassing <code>served_by</code>,
+          task attenuation, and standing policy in one call.
+        </p>
+        <p>
+          <strong>Opt-in IAM enforcement (<code>GCP-2026-097</code>).</strong> Upgrading a GKE control plane does
+          <em>not</em> close <code>GCP-2026-097</code> on its own. Google requires operators to explicitly enable the
+          service account permission check so principals holding <code>container.developer</code> (who can write
+          <code>ComputeClass</code> objects) cannot attach a high-privilege project service account and harvest its
+          token from the node metadata server.
+        </p>
+
+        <div class="callout">
+          <h4>Zero Trust invariant: bind credentials to a single target</h4>
+          <p>
+            Every STS broker, cloud collector, and MCP file tool must derive its security boundary from server-side
+            policy — never from caller-supplied <code>audience</code> claims, HTTP <code>Location</code> redirects, or
+            email attachment filenames. Strip <code>Authorization</code> headers on cross-host redirects by default.
+          </p>
+        </div>
+
+        <h2 id="agent-redteam-research">3. New autonomous red-teaming research (Dec 28&ndash;29)</h2>
+        <ul>
+          <li><strong><code>Polyphony</code> (<code>arXiv:2612.44660</code>):</strong> recursive self-improvement for agent red-teaming lifts ASR on 192 held-out stateful tasks from <strong>74.9% to 91.6%</strong> with <strong>34.1% fewer messages</strong>, transferring zero-shot to an unseen framework (<code>71.9% &rarr; 79.6%</code>).</li>
+          <li><strong><code>EvilBench</code> (<code>arXiv:2612.45258</code>):</strong> 80 enterprise tasks across 78 real products and 172 CVEs measuring concrete business impact. The strongest model solves <strong>37/80 (46.2%)</strong>; pooled Pass@1 falls from <code>27.2%</code> to <code>20.6%</code> when business rules must be inferred, and to <strong><code>13.3%</code></strong> in multi-app workflows. Among failed runs that modified the target, <strong>57.8% falsely claimed success</strong>.</li>
+          <li><strong><code>ECHO</code> (<code>arXiv:2612.41719</code>):</strong> evidence-acquisition loop for black-box indirect prompt injection cuts round-level false negatives from <strong><code>34.25%</code> to <code>6.35%</code></strong> and raises verified autonomous stops from <code>48%</code> to <code>59%</code>.</li>
+        </ul>
+
+        <h2 id="checklist">4. Wednesday IAM &amp; K8s hardening checklist</h2>
+        <ol>
+          <li><strong>GKE audit:</strong> verify control-plane version against <code>1.34.13-gke.1051000+</code>, confirm no cluster uses the legacy default Compute Engine Editor SA, and explicitly enable the <code>actAs</code> check.</li>
+          <li><strong>STS audience pinning:</strong> test every internal token-exchange endpoint with a cross-service <code>aud</code> value (e.g., another pool&rsquo;s URI) and assert a hard rejection.</li>
+          <li><strong>Redirect-safe telemetry:</strong> point a test <code>remote_write</code> collector at a local 302 redirector and verify bearer tokens are stripped before following the hop.</li>
+          <li><strong>MCP attachment containment:</strong> test <code>download_attachment</code> tools with <code>../../.bashrc</code> filenames and enforce <code>path.resolve</code> prefix + trailing-separator checks.</li>
+        </ol>
+
+        <p>
+          Audit local MCP server configs in your browser with our free
+          <a href="../scanner.html">MCP Config Scanner</a>. For runtime guardrails around agent tool execution, see
+          <a data-tool="hol-guard" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">HOL Guard</a>;
+          for automated external validation, check
+          <a data-tool="turbopentest" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer">TurboPentest</a>.
+        </p>
+
+        <h2 id="sources">Primary sources</h2>
+        <ul>
+          <li>Patronum Cyber (Dec 29, 2026): <a href="https://patronum.si/blog/gke-iam-service-account-actas-privilege-escalation" target="_blank" rel="noopener noreferrer">GKE GCP-2026-097: node service accounts attached without actAs</a></li>
+          <li>Sonatype Guide (Dec 28, 2026): <a href="https://guide.sonatype.com/vulnerability/CVE-2026-158229" target="_blank" rel="noopener noreferrer">CVE-2026-158229 (Google Agent Mesh STS audience bypass)</a></li>
+          <li>CVE.org (Dec 29, 2026): <a href="https://www.cve.org/CVERecord?id=CVE-2026-33105" target="_blank" rel="noopener noreferrer">CVE-2026-33105</a> · <a href="https://www.cve.org/CVERecord?id=CVE-2026-83938" target="_blank" rel="noopener noreferrer">CVE-2026-83938</a> · <a href="https://www.cve.org/CVERecord?id=CVE-2026-136558" target="_blank" rel="noopener noreferrer">CVE-2026-136558</a></li>
+          <li>Nixpkgs Security Tracker / NVD (Dec 29, 2026): <a href="https://tracker-staging.security.nixos.org/suggestions/by-id/132020" target="_blank" rel="noopener noreferrer">CVE-2026-119566 (Prometheus remote_write cross-host redirect)</a></li>
+          <li>OSV (Dec 29, 2026): <a href="https://osv.dev/vulnerability/CVE-2026-161558" target="_blank" rel="noopener noreferrer">CVE-2026-161558 (Gmail-MCP-Server path traversal)</a></li>
+          <li>arXiv (Dec 28&ndash;29, 2026): <a href="https://arxiv.org/abs/2612.44660" target="_blank" rel="noopener noreferrer">Polyphony (2612.44660)</a> · <a href="https://arxiv.org/html/2612.45258" target="_blank" rel="noopener noreferrer">EvilBench (2612.45258)</a> · <a href="https://yacti.ai/papers/arxiv/2612.41719" target="_blank" rel="noopener noreferrer">ECHO (2612.41719)</a></li>
+        </ul>
+
+      </article>
+
+      <aside class="post-sidebar">
+        <div class="sidebar-card">
+          <h4>Related tools</h4>
+          <p class="muted" style="font-size:.82rem">
+            Links below come from <code>links.json</code>. Affiliate links are marked when active.
+          </p>
+          <p style="margin-top:10px">
+            <a class="btn primary" style="width:100%;justify-content:center" data-tool="hol-guard" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">HOL Guard ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" data-tool="turbopentest" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer">TurboPentest ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" href="../scanner.html">Run MCP Config Scanner</a>
+          </p>
+        </div>
+        <div class="sidebar-card">
+          <h4>On this page</h4>
+          <ul>
+            <li><a href="#tl-dr">TL;DR</a></li>
+            <li><a href="#matrix">1. Federation failure matrix</a></li>
+            <li><a href="#agentmesh-gke">2. Agent Mesh &amp; GKE deep dive</a></li>
+            <li><a href="#agent-redteam-research">3. New red-team research</a></li>
+            <li><a href="#checklist">4. IAM &amp; K8s checklist</a></li>
+            <li><a href="#sources">Primary sources</a></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../scanner.html">MCP config scanner</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./2026-12-30-cloud-iam-k8s-agentmesh-zero-trust.html">Cloud IAM, GKE &amp; Agent Mesh</a></li>
+          <li><a href="./2026-12-29-auth-bypass-wave-halopsa-sonicwall-uitars.html">Dec 28 auth-bypass wave</a></li>
+          <li><a href="./2026-12-28-agentic-flow-cve-masif-mcp-error-leaks.html">Agentic-Flow, stderr leaks &amp; MASIF</a></li>
+          <li><a href="./2026-12-27-nsa-pqc-tls13-migration-checklist.html">NSA Dec 2026 PQC &amp; TLS 1.3</a></li>
+          <li><a href="./mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2026-12-30</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>
