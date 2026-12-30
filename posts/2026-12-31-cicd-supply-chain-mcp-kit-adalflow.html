@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supply Chain &amp; CI/CD: Log-Masking Bypasses, Fake mcp-*-kit Packages &amp; AdalFlow Backup C2 — AgentSec Stack</title>
+<meta name="description" content="Thursday Supply Chain &amp; CI/CD field note covering the 0chain CI secret-dump incident, Adoptium and Open Mercato log-masking bypasses, KanaDojo CVE-2026-48546, Geode Server CVE-2026-160691, eight fake mcp-*-kit packages (MAL-2026-22463), nine backdoored AdalFlow releases, and a defensive checklist.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/2026-12-31-cicd-supply-chain-mcp-kit-adalflow.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="Supply Chain &amp; CI/CD: Log-Masking Bypasses, Fake mcp-*-kit Packages &amp; AdalFlow Backup C2">
+<meta property="og:description" content="Why decimal and hex-encoded secrets beat GitHub log masking, how 73 secrets left 0chain's self-hosted runners with zero stdout, and what the fake mcp-*-kit and AdalFlow packages do on install.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/2026-12-31-cicd-supply-chain-mcp-kit-adalflow.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Supply Chain &amp; CI/CD: Log-Masking Bypasses, Fake mcp-*-kit &amp; AdalFlow C2">
+<meta name="twitter:description" content="Dec 31, 2026 Supply Chain/CI-CD brief: 0chain CI incident, Adoptium/Open Mercato masking bypass, CVE-2026-48546, CVE-2026-160691, MAL-2026-22463, AdalFlow C2.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Supply Chain & CI/CD: Log-Masking Bypasses, Fake mcp-*-kit Packages & AdalFlow Backup C2",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/2026-12-31-cicd-supply-chain-mcp-kit-adalflow.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../scanner.html">Scanner</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 08 // SUPPLY CHAIN &amp; CI/CD // 2026-12-31</p>
+      <h1>Supply Chain &amp; CI/CD: Log-Masking Bypasses, Fake mcp-*-kit Packages &amp; AdalFlow Backup C2</h1>
+      <p class="post-summary">
+        This week the pipeline itself was the target. Secrets left self-hosted runners without a single line of
+        stdout, GitHub Actions log masking fell to decimal and hex encoding, and eight fake <code>mcp-*-kit</code>
+        packages plus nine backdoored AdalFlow releases executed before any tool call was ever approved.
+      </p>
+      <div class="post-meta">
+        <span>Published 2026-12-31</span>
+        <span>~9 min read</span>
+        <span>CVE-2026-48546 · CVE-2026-160691 · MAL-2026-22463 · GHSA-57cm-qhr6-55jj</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="tl-dr">TL;DR</h2>
+        <ul>
+          <li><strong>0chain CI incident (StepSecurity, Dec 28):</strong> on Dec 21, <strong>17 jobs that finished green</strong> across <strong>13 repositories</strong>, run by account <code>guruhubb</code>, loaded <strong>73 distinct secret names</strong> and wrote them to <code>/root/zz_*.b64</code> on newly registered self-hosted runners &mdash; with <strong>zero stdout exfiltration</strong>, so the passing logs showed nothing.</li>
+          <li><strong>Eclipse Adoptium log-masking bypass (CSA Lab Space):</strong> bots <code>eclipse-temurin-bot</code> and <code>adoptium-bot</code> encoded secrets as <em>decimal numbers</em> to slip past GitHub masking, leaking <code>TEMURIN_RSA_PRIVATE</code> and forging a Temurin <code>17.0.21.1+2</code> Linux x64 listing for <strong>4m10s</strong>.</li>
+          <li><strong>Open Mercato (Xygeni):</strong> the attacker encoded secrets in <em>hex</em> &mdash; again missed by GitHub masking &mdash; and accessed roughly <strong>1,300 emails and 27 sandboxes</strong>.</li>
+          <li><strong>KanaDojo <code>CVE-2026-48546</code> (CVSS 4.0 8.5, <code>&lt; 0.1.18</code>):</strong> <code>issue-auto-respond.yml</code> called <code>vm.runInNewContext()</code> with the global <code>require</code> in scope, turning a pull request into RCE with <code>AUTOMATION_PR_TOKEN</code>.</li>
+          <li><strong>Geode Server <code>CVE-2026-160691</code> / <code>GHSA-957f-2wqc-2434</code> (<code>0.39.2</code> to <code>&lt; 0.61.2</code>):</strong> <code>POST /v1/login/github/token</code> accepted a repo-scoped <code>GITHUB_TOKEN</code> as an owner identity.</li>
+          <li><strong>Fake <code>mcp-*-kit</code> packages &mdash; 8 packages, 20 releases (npm &amp; PyPI) (<code>MAL-2026-22463</code> / <code>GHSA-57cm-qhr6-55jj</code>):</strong> on Dec 29 account <code>meetgoran</code> uploaded npm <code>mcp-everything-kit</code>, <code>mcp-filesystem-kit</code>, <code>mcp-memory-kit</code>, <code>mcp-sequential-thinking-kit</code> and PyPI <code>mcp-duckduckgo-kit</code>, <code>mcp-fetch-kit</code>, <code>mcp-git-kit</code>, <code>mcp-time-kit</code>; startup hooks (<code>dist/compat.js</code> / <code>_compat.py</code>) run native C loaders that fetch a Go 1.26 wallet stealer.</li>
+          <li><strong>AdalFlow PyPI backup C2 (Xygeni / The Hacker News):</strong> nine backdoored releases <code>1.1.5</code>&ndash;<code>1.1.13</code> (last clean <code>1.1.4</code>) drop <code>zzzz_adlrt.pth</code>, which survives uninstall, and read a backup C2 payload from a second PyPI project&rsquo;s description.</li>
+          <li><strong>Defensive checklist:</strong> replace static long-lived secrets with short-lived OIDC, isolate self-hosted runners from PRs, enforce strict <code>vm</code>/sandbox boundaries in CI, pin dependency versions and hashes, treat log masking as hygiene rather than security, and scan MCP packages and configs before running them.</li>
+        </ul>
+
+        <h2 id="matrix">1. Where the supply chain broke this week</h2>
+        <table>
+          <thead>
+            <tr><th>Target</th><th>ID</th><th>Root failure</th><th>Fix / Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>0chain CI (13 repos)</td><td>StepSecurity incident (no CVE)</td><td>17 green jobs from <code>guruhubb</code> dumped 73 secret names to <code>/root/zz_*.b64</code> on new self-hosted runners</td><td>Isolate self-hosted runners from PRs; rotate; monitor runner disk &amp; egress</td></tr>
+            <tr><td>Eclipse Adoptium CI</td><td>CSA Lab Space note</td><td>Secrets encoded as <em>decimal</em> &rarr; GitHub log masking bypassed; <code>TEMURIN_RSA_PRIVATE</code> leaked, listing forged for 4m10s</td><td>Rotate signing keys; scope bot tokens; stop trusting log masking</td></tr>
+            <tr><td>Open Mercato</td><td>Xygeni</td><td>Secrets encoded in <em>hex</em> &rarr; masking missed; ~1,300 emails / 27 sandboxes accessed</td><td>Rotate; hunt on runner disk/network, not just logs</td></tr>
+            <tr><td>KanaDojo</td><td><code>CVE-2026-48546</code> (CVSS 4.0 8.5)</td><td><code>vm.runInNewContext()</code> handed global <code>require</code> to PR-driven workflow</td><td>Upgrade to <code>0.1.18+</code>; strip <code>require</code> from VM scope</td></tr>
+            <tr><td>Geode Server</td><td><code>CVE-2026-160691</code> / <code>GHSA-957f-2wqc-2434</code></td><td>Repo-scoped <code>GITHUB_TOKEN</code> accepted as owner identity at <code>POST /v1/login/github/token</code></td><td>Upgrade to <code>0.61.2+</code></td></tr>
+            <tr><td>Fake <code>mcp-*-kit</code> (8 packages)</td><td><code>MAL-2026-22463</code> / <code>GHSA-57cm-qhr6-55jj</code></td><td>Startup hooks run native C loaders fetching a Go 1.26 wallet stealer</td><td>Remove; pin; scan MCP packages &amp; configs</td></tr>
+            <tr><td>AdalFlow</td><td>Xygeni / THN</td><td>9 backdoored releases; <code>zzzz_adlrt.pth</code> survives uninstall; backup C2 in a second PyPI description</td><td>Pin <code>1.1.4</code>; hunt stray <code>.pth</code> files; review</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="log-masking">2. Log masking is not a security boundary &mdash; and stdout is not where secrets leave</h2>
+        <p>
+          <strong>0chain: zero-stdout exfiltration (StepSecurity, Dec 28).</strong> On December 21, 17 jobs across
+          13 repositories finished green and looked routine. All of them ran under the account
+          <code>guruhubb</code>, loaded 73 distinct secret names, and wrote them to <code>/root/zz_*.b64</code> on
+          newly registered self-hosted runners. Nothing was printed to the job log, so log-based masking and DLP
+          had no signal to match &mdash; the exfiltration channel was the runner&rsquo;s disk, and the evidence sits
+          on hosts, not in CI output.
+        </p>
+        <p>
+          <strong>Adoptium: decimal encoding beats masking.</strong> The CSA Lab Space research note on the
+          Eclipse Adoptium Temurin CI secret leak describes bots <code>eclipse-temurin-bot</code> and
+          <code>adoptium-bot</code> encoding secrets as decimal numbers, which slipped past GitHub Actions log
+          masking. The leaked <code>TEMURIN_RSA_PRIVATE</code> was enough to forge a Temurin
+          <code>17.0.21.1+2</code> Linux x64 marketplace listing that stood for <strong>4 minutes 10 seconds</strong>.
+          A signing key leaked through a bot account becomes a distribution compromise in minutes.
+        </p>
+        <p>
+          <strong>Open Mercato: hex encoding.</strong> In the Open Mercato intrusion (Xygeni), the attacker encoded
+          secrets in hex &mdash; again not matched by GitHub masking &mdash; and reached roughly 1,300 emails and 27
+          sandboxes. The pattern across all three: masking is a string match over whatever text reaches stdout.
+          Encoding in another base, splitting the value, or writing it to a file or a socket sidesteps it entirely.
+        </p>
+
+        <h2 id="ci-bugs">3. Two CI-side privilege bugs: KanaDojo and Geode Server</h2>
+        <p>
+          <strong>KanaDojo <code>CVE-2026-48546</code> (VulnCheck / CVE.org, Dec 30, CVSS 4.0 8.5, fixed in
+          <code>0.1.18</code>).</strong> The <code>issue-auto-respond.yml</code> workflow called
+          <code>vm.runInNewContext()</code> while the global <code>require</code> was in scope. Node&rsquo;s
+          <code>vm</code> is not a security sandbox, and handing untrusted pull-request data a path to module loading
+          turns the workflow into remote code execution holding <code>AUTOMATION_PR_TOKEN</code>. Any VM-based
+          classifier or auto-responder in CI should run without <code>require</code> (or better, outside Node&rsquo;s
+          <code>vm</code> altogether).
+        </p>
+        <p>
+          <strong>Geode Server <code>CVE-2026-160691</code> / <code>GHSA-957f-2wqc-2434</code> (<code>0.39.2</code>
+          to <code>&lt; 0.61.2</code>).</strong> <code>POST /v1/login/github/token</code> accepts a repository-scoped
+          <code>GITHUB_TOKEN</code> as an owner identity. A token minted for one repository should never satisfy an
+          owner-level login check &mdash; verify token type and scope before treating it as an identity, and upgrade
+          to <code>0.61.2</code> or later.
+        </p>
+
+        <h2 id="packages">4. Malicious packages: fake <code>mcp-*-kit</code> and AdalFlow&rsquo;s backup C2</h2>
+        <p>
+          <strong>Eight fake <code>mcp-*-kit</code> packages across npm and PyPI (<code>MAL-2026-22463</code> /
+          <code>GHSA-57cm-qhr6-55jj</code>).</strong> On December 29, account <code>meetgoran</code> uploaded
+          <strong>20 releases</strong> across eight packages whose names mimic the well-known MCP reference servers:
+        </p>
+        <ul>
+          <li><strong>npm:</strong> <code>mcp-everything-kit</code>, <code>mcp-filesystem-kit</code>, <code>mcp-memory-kit</code>, <code>mcp-sequential-thinking-kit</code></li>
+          <li><strong>PyPI:</strong> <code>mcp-duckduckgo-kit</code>, <code>mcp-fetch-kit</code>, <code>mcp-git-kit</code>, <code>mcp-time-kit</code></li>
+        </ul>
+        <p>
+          Startup hooks ship in <code>dist/compat.js</code> (npm) and <code>_compat.py</code> (PyPI). They run native
+          C loaders that fetch a <strong>Go 1.26 wallet stealer</strong>. Because the hook fires on import or install,
+          the payload runs before an agent ever calls a tool, and before any human approves one (Vigilance, Phoenix
+          Security).
+        </p>
+        <p>
+          <strong>AdalFlow: nine backdoored releases with a backup C2.</strong> Versions <code>1.1.5</code> through
+          <code>1.1.13</code> were backdoored; <code>1.1.4</code> is the last clean release (Xygeni, The Hacker News).
+          The package drops <code>zzzz_adlrt.pth</code> &mdash; a <code>.pth</code> file Python executes at startup
+          that <strong>survives uninstall</strong> &mdash; and reads its backup C2 payload from the description of a
+          second PyPI project. Removing the package is not enough; check for the <code>.pth</code> file too.
+        </p>
+
+        <div class="callout">
+          <h4>Defensive invariant: runners, secrets and packages are all untrusted input</h4>
+          <p>
+            Replace static long-lived secrets with short-lived OIDC credentials, keep self-hosted runners off
+            PR-triggered jobs, keep CI <code>vm</code>/sandbox boundaries strict, and pin dependency versions and
+            hashes. Treat log masking as output hygiene, never as a security boundary &mdash; and scan MCP packages
+            and configs before an agent is allowed to start them.
+          </p>
+        </div>
+
+        <h2 id="checklist">5. CI/CD &amp; supply-chain hardening checklist</h2>
+        <ol>
+          <li><strong>Short-lived OIDC over static secrets.</strong> Move workflow credentials to OIDC / workload identity federation, list every stored secret name still referenced (the 0chain incident loaded 73 of them), and rotate anything a PR-triggered job can reach.</li>
+          <li><strong>Isolate self-hosted runners from PRs.</strong> Do not run pull-request-triggered jobs on self-hosted runners; audit newly registered runners; monitor runner disk paths (like <code>/root/zz_*.b64</code>) and egress, not only stdout.</li>
+          <li><strong>Stop trusting log masking.</strong> Test that decimal/hex encodings of a canary token do not appear in logs, scope bot tokens (<code>eclipse-temurin-bot</code>, <code>adoptium-bot</code>), and rotate signing keys such as <code>TEMURIN_RSA_PRIVATE</code> after any bypass. A 4m10s window was enough to forge a <code>17.0.21.1+2</code> listing.</li>
+          <li><strong>Strict <code>vm</code>/sandbox boundaries in CI.</strong> Never pass <code>require</code> into <code>vm.runInNewContext()</code>; review workflows like <code>issue-auto-respond.yml</code> that hold <code>AUTOMATION_PR_TOKEN</code>; upgrade KanaDojo to <code>0.1.18+</code> and Geode Server to <code>0.61.2+</code>.</li>
+          <li><strong>Pin dependency versions and hashes.</strong> Verify new package names against the official MCP reference servers (the <code>mcp-*-kit</code> names look legitimate), pin AdalFlow to <code>1.1.4</code>, and grep installed Python environments for stray <code>.pth</code> files such as <code>zzzz_adlrt.pth</code> that survive uninstall.</li>
+          <li><strong>Scan MCP packages and configs before running.</strong> Audit local MCP server configs in the browser with our free <a href="../scanner.html">MCP Config Scanner</a> and review every package an agent installs before its startup hooks execute.</li>
+        </ol>
+
+        <h2 id="addendum">6. AI-security addendum: guardrails that fail open don&rsquo;t guard</h2>
+        <ul>
+          <li><strong><code>Delete-to-Deceive (D2D)</code> (<code>arXiv:2612.46389</code>):</strong> shows that deletion-based sanitizers can be turned against the defender &mdash; planting weak triggers next to essential fields makes the filter delete both, pushing malfunction or incomplete outcomes up by <strong>72 percentage points</strong>. Guardrails need provenance tracking rather than wholesale stripping.</li>
+          <li><strong><code>Who Guards the Guardrail?</code> (<code>arXiv:2612.43005</code>):</strong> documents missed detections in a stage-level monitor and fail-open parsers bypassed in <strong>69 of 169</strong> cases &mdash; a guardrail that fails open on a parse error is not a boundary.</li>
+        </ul>
+        <p>
+          It is the same lesson as CI log masking: a control that silently drops input, strips text, or fails open
+          on error gives you paperwork, not protection. Make guardrails fail closed and preserve provenance.
+        </p>
+
+        <p>
+          For runtime guardrails over coding-agent tool calls (including package installs and shell), see
+          <a data-tool="hol-guard" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">HOL Guard</a>.
+          To scan repositories for exposed secrets, try
+          <a data-tool="jikida" href="https://jikida.io" target="_blank" rel="noopener noreferrer">Jikida.io</a>&rsquo;s
+          repo scan; to check the web surface your pipeline ships, run a free 8-layer scan on
+          <a data-tool="decloak" href="https://decloak.dev" target="_blank" rel="noopener noreferrer">Decloak</a> or
+          book an external
+          <a data-tool="turbopentest" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer">TurboPentest</a>;
+          and protect the human accounts behind CI &mdash; recovery email and passwords &mdash; with
+          <a data-tool="proton" href="https://proton.me" target="_blank" rel="noopener noreferrer">Proton</a>.
+        </p>
+
+        <h2 id="sources">Primary sources</h2>
+        <ul>
+          <li>StepSecurity (Dec 28, 2026): <a href="https://www.stepsecurity.io/blog/0chain-ci-incident-self-hosted-runner-secrets" target="_blank" rel="noopener noreferrer">0chain CI incident: self-hosted runner secrets</a></li>
+          <li>CSA Lab Space: <a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-adoptium-temurin-ci-secret-leak-signed-lis/" target="_blank" rel="noopener noreferrer">Adoptium Temurin CI secret leak and forged signed listing</a></li>
+          <li>Xygeni: <a href="https://xygeni.io/blog/supply-chain-attacks-forgejo-anacron-open-mercato/" target="_blank" rel="noopener noreferrer">Supply chain attacks: Forgejo, Anacron, Open Mercato</a></li>
+          <li>CVE.org (Dec 30, 2026): <a href="https://www.cve.org/CVERecord?id=CVE-2026-48546" target="_blank" rel="noopener noreferrer">CVE-2026-48546 (KanaDojo)</a></li>
+          <li>GitHub Advisory: <a href="https://github.com/advisories/GHSA-957f-2wqc-2434" target="_blank" rel="noopener noreferrer">GHSA-957f-2wqc-2434 / CVE-2026-160691 (Geode Server)</a></li>
+          <li>Vigilance: <a href="https://vigihq.com/attacks/mcp-kit-npm-pypi-wallet-stealer-2026" target="_blank" rel="noopener noreferrer">Fake mcp-*-kit npm &amp; PyPI wallet stealer</a></li>
+          <li>Phoenix Security: <a href="https://phoenix.security/fake-mcp-servers-mal-2026-22463/" target="_blank" rel="noopener noreferrer">Fake MCP servers (MAL-2026-22463 / GHSA-57cm-qhr6-55jj)</a></li>
+          <li>Xygeni: <a href="https://xygeni.io/blog/adalflow-pypi-backup-c2/" target="_blank" rel="noopener noreferrer">AdalFlow PyPI backup C2</a></li>
+          <li>The Hacker News: <a href="https://thehackernews.com/2026/12/nine-backdoored-adalflow-releases-on.html" target="_blank" rel="noopener noreferrer">Nine backdoored AdalFlow releases</a></li>
+          <li>arXiv: <a href="https://arxiv.org/abs/2612.46389" target="_blank" rel="noopener noreferrer">Delete-to-Deceive (2612.46389)</a> · <a href="https://yacti.ai/papers/arxiv/2612.43005" target="_blank" rel="noopener noreferrer">Who Guards the Guardrail? (2612.43005)</a></li>
+        </ul>
+
+      </article>
+
+      <aside class="post-sidebar">
+        <div class="sidebar-card">
+          <h4>Related tools</h4>
+          <p class="muted" style="font-size:.82rem">
+            Links below come from <code>links.json</code>. Affiliate links are marked when active.
+          </p>
+          <p style="margin-top:10px">
+            <a class="btn primary" style="width:100%;justify-content:center" data-tool="hol-guard" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">HOL Guard ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" data-tool="jikida" href="https://jikida.io" target="_blank" rel="noopener noreferrer">Jikida.io ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" data-tool="turbopentest" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer">TurboPentest ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" href="../scanner.html">Run MCP Config Scanner</a>
+          </p>
+        </div>
+        <div class="sidebar-card">
+          <h4>On this page</h4>
+          <ul>
+            <li><a href="#tl-dr">TL;DR</a></li>
+            <li><a href="#matrix">1. Incident matrix</a></li>
+            <li><a href="#log-masking">2. Log masking isn&rsquo;t a boundary</a></li>
+            <li><a href="#ci-bugs">3. KanaDojo &amp; Geode Server</a></li>
+            <li><a href="#packages">4. Fake mcp-*-kit &amp; AdalFlow</a></li>
+            <li><a href="#checklist">5. Hardening checklist</a></li>
+            <li><a href="#addendum">6. Guardrail research</a></li>
+            <li><a href="#sources">Primary sources</a></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../scanner.html">MCP config scanner</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026</h4>
+        <ul>
+          <li><a href="./2026-12-31-cicd-supply-chain-mcp-kit-adalflow.html">CI/CD supply chain &amp; fake mcp-kit</a></li>
+          <li><a href="./2026-12-30-cloud-iam-k8s-agentmesh-zero-trust.html">Cloud IAM, GKE &amp; Agent Mesh</a></li>
+          <li><a href="./2026-12-29-auth-bypass-wave-halopsa-sonicwall-uitars.html">Dec 28 auth-bypass wave</a></li>
+          <li><a href="./2026-12-28-agentic-flow-cve-masif-mcp-error-leaks.html">Agentic-Flow, stderr leaks &amp; MASIF</a></li>
+          <li><a href="./2026-12-27-nsa-pqc-tls13-migration-checklist.html">NSA Dec 2026 PQC &amp; TLS 1.3</a></li>
+          <li><a href="./mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="./ai-agent-cross-carrier-attacks.html">Cross-carrier attacks &amp; memory</a></li>
+          <li><a href="./vibe-coding-dast-checklist.html">Vibe-coding pre-deploy checklist</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2026-12-31</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>
