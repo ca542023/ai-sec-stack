@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offensive Security &amp; AI Red Teaming: d0wnp0ur iOS 27 Kit, glibc CVE-2026-136270 &amp; AnyPoC Pipelines — AgentSec Stack</title>
+<meta name="description" content="Friday Offensive Security field note covering the live d0wnp0ur iOS 27 exploit kit (CVE-2026-132519), the AI-discovered 26-year-old glibc local root flaw (CVE-2026-136270), Acronis TRU's AnyPoC pipeline analysis, Ansible Galaxy's 16-minute breach, and FastGPT CVE-2026-54602.">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/2027-01-01-offensive-security-d0wnp0ur-glibc-anypoc.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="Offensive Security &amp; AI Red Teaming: d0wnp0ur iOS 27 Kit, glibc CVE-2026-136270 &amp; AnyPoC Pipelines">
+<meta property="og:description" content="449 live mutations of an iOS 27 exploit kit in three days, an AI-discovered 26-year-old glibc local root bug, dual-model PoC pipelines, and FastGPT cross-tenant trace leaks.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/2027-01-01-offensive-security-d0wnp0ur-glibc-anypoc.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Offensive Security: d0wnp0ur, glibc CVE-2026-136270 &amp; AnyPoC">
+<meta name="twitter:description" content="Jan 1, 2027 Offensive Security brief: d0wnp0ur (CVE-2026-132519), glibc CVE-2026-136270, AnyPoC pipeline, Ansible Galaxy zero-day, FastGPT CVE-2026-54602.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Offensive Security & AI Red Teaming: d0wnp0ur iOS 27 Kit, glibc CVE-2026-136270 & AnyPoC Pipelines",
+  "datePublished": "2027-01-01",
+  "dateModified": "2027-01-01",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/2027-01-01-offensive-security-d0wnp0ur-glibc-anypoc.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../scanner.html">Scanner</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 09 // OFFENSIVE SECURITY // 2027-01-01</p>
+      <h1>Offensive Security &amp; AI Red Teaming: d0wnp0ur iOS 27 Kit, glibc CVE-2026-136270 &amp; AnyPoC Pipelines</h1>
+      <p class="post-summary">
+        The gap between a public bug report and a working exploit keeps shrinking. This week brought a live
+        iOS 27 exploit kit rewritten 449 times in three days, an AI-discovered 26-year-old glibc local root flaw,
+        a dual-model PoC pipeline recovered from a threat actor&rsquo;s staging server, and a 16-minute Ansible Galaxy breach.
+      </p>
+      <div class="post-meta">
+        <span>Published 2027-01-01</span>
+        <span>~8 min read</span>
+        <span>CVE-2026-136270 · CVE-2026-132519 · CVE-2026-113897 · CVE-2026-54602</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="tl-dr">TL;DR</h2>
+        <ul>
+          <li><strong><code>d0wnp0ur</code> iOS 27 exploit kit (iVerify &amp; Report URI, Dec 31):</strong> 14 hours after public exploit code for Safari flaw <code>CVE-2026-132519</code> dropped on Dec 27, attackers deployed it on live sites and mutated the kit <strong>449 times</strong> by Dec 30 (40 updates in one hour) using victim telemetry. Update to <strong>iOS/iPadOS 27.3.1+</strong> immediately (also fixes <code>CVE-2026-113897</code>).</li>
+          <li><strong>GNU glibc <code>CVE-2026-136270</code> / <code>GLIBC-SA-2026-0033</code> (&ldquo;glib*hit&rdquo;, CVSS 3.1 7.8 High):</strong> discovered by Wakefield researchers <em>using AI agents</em> testing character-set handling. Unsanitized <code>OUTPUT_CHARSET=UTF-7</code> passed to setuid binaries (<code>su</code>, <code>sudo</code>, <code>chfn</code>, <code>passwd</code>, <code>umount</code>) yields local root on default Debian, Ubuntu Desktop, RHEL 8/9, Fedora 45, Amazon Linux 2023, openSUSE Leap 15.6, and Arch installations. Fixed in glibc 2.45 (commit <code>360590d3</code>) and Dec 8 distro backports &mdash; reboot required after patching.</li>
+          <li><strong>AI-assisted PoC pipeline (Acronis TRU, Dec 29):</strong> analysis of Cinnabar Starling&rsquo;s staging server uncovered an <code>AnyPoC</code>-based dual-model pipeline (DeepSeek v4-flash + Codex CLI / Claude Code for generation; GLM-5.3-Flash / &ldquo;Ox Alpha&rdquo; for verification) covering 21 OSS products, validating PoCs across 11 including Webmin (<code>CVE-2026-56020</code>, 9.2), Filebrowser (<code>CVE-2026-54088</code>, 9.3), and Home Assistant (<code>CVE-2026-64824</code>, 9.3).</li>
+          <li><strong>Ansible Galaxy zero-day breach (Lava Security, Dec 29):</strong> on Dec 7, attackers ran code on Galaxy&rsquo;s production servers in <strong>16 minutes</strong> (6 collections, 14 versions), exposing AWS access keys and admin credentials in public import logs. Galaxy remains offline during investigation.</li>
+          <li><strong>LLM pentesting scope &amp; tooling (Dec 30&ndash;31):</strong> <code>FastGPT &lt; 4.15.0</code> (<code>CVE-2026-54602</code>) allowed cross-tenant reading of LLM request traces by request ID. Meanwhile Microsoft&rsquo;s <code>PyRIT v1.3.0</code> shipped Dec 31 alongside new offensive-AI and scoping guides from Promptfoo, Fencer, Aikido, and Bishop Fox.</li>
+        </ul>
+
+        <h2 id="matrix">1. Key offensive security disclosures</h2>
+        <table>
+          <thead>
+            <tr><th>Target</th><th>ID / Score</th><th>Mechanism</th><th>Remediation</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>GNU glibc (2.2&ndash;2.44)</td><td><code>CVE-2026-136270</code> (7.8 High)</td><td>Unsanitized <code>OUTPUT_CHARSET=UTF-7</code> in <code>AT_SECURE</code> setuid programs &rarr; format-string write &rarr; local root</td><td>Patch glibc (<code>GLIBC-SA-2026-0033</code> / distro advisories) and reboot</td></tr>
+            <tr><td>Apple iOS / iPadOS 27</td><td><code>CVE-2026-132519</code>, <code>CVE-2026-113897</code></td><td>Safari exploit chain weaponized live as <code>d0wnp0ur</code>; 449 mutations in 3 days</td><td>Update to iOS/iPadOS 27.3.1 or later</td></tr>
+            <tr><td>Webmin / Filebrowser / Home Assistant</td><td><code>CVE-2026-56020</code> / <code>54088</code> / <code>64824</code> (9.2&ndash;9.3)</td><td>Auth bypass, command injection, backup-restore path traversal validated by <code>AnyPoC</code> pipeline</td><td>Upgrade to vendor-patched releases</td></tr>
+            <tr><td>Ansible Galaxy</td><td>Incident (Dec 7 / disclosed Dec 29)</td><td>Zero-day execution during collection import exposed AWS keys in public import logs</td><td>Rotate Galaxy/AWS tokens; monitor collection provenance</td></tr>
+            <tr><td>FastGPT (&lt; 4.15.0)</td><td><code>CVE-2026-54602</code></td><td>Missing team check on LLM request trace lookup by request ID (cross-tenant IDOR)</td><td>Upgrade to FastGPT 4.15.0+; enforce tenant checks on traces</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="glibc">2. Deep dive: Why glibc <code>CVE-2026-136270</code> matters for AI agents &amp; CI</h2>
+        <p>
+          For 26 years, <code>OUTPUT_CHARSET</code> was missing from glibc&rsquo;s list of 34 environment variables stripped
+          before executing <code>AT_SECURE</code> setuid binaries. Two 2020 changes in glibc 2.32/2.33 made it exploitable
+          by placing parsed charset names on the heap where translated error messages landed. When an attacker selects
+          <code>UTF-7</code>, the converter encodes the string&rsquo;s null terminator as Base64 (<code>+AA</code>) without
+          closing the shift state, causing <code>getopt</code>/<code>fprintf</code> to read attacker-controlled bytes and write
+          arbitrary memory via <code>%n</code>.
+        </p>
+        <p>
+          On shared machines &mdash; <strong>CI runners, developer workstations, multi-user servers, and sandboxed AI agent
+          containers</strong> that include language packs (including official <code>postgres</code> and <code>postgis</code>
+          Docker images) &mdash; any low-privilege process capable of invoking <code>su</code>, <code>sudo</code>, <code>chfn</code>,
+          <code>passwd</code>, or <code>umount</code> can escalate to root before a password prompt appears. Note that
+          <code>Alpine</code> (musl) and minimal images without translations are not affected.
+        </p>
+
+        <h2 id="anypoc">3. Dual-model exploit pipelines &amp; live iteration</h2>
+        <p>
+          Two stories published on Dec 29&ndash;31 point to the same shift: <strong>shorter feedback loops beat polished tooling</strong>.
+          In <code>d0wnp0ur</code>, operators did not wait for a reliable exploit &mdash; they shipped broken code onto live sites and
+          iterated 40 times in a single hour off client error reports. In Acronis TRU&rsquo;s <em>Cinnabar Starling Part 2</em>,
+          operators paired a fast generator (DeepSeek v4-flash + Codex CLI / Claude Code) with a separate verifier model
+          (GLM-5.3-Flash) inside containers to suppress false positives automatically.
+        </p>
+        <p>
+          For defenders and red teamers, single-turn prompt tests are no longer enough. Scope assessments across every input,
+          tool credential, trace store (<code>CVE-2026-54602</code>), and host privilege boundary (<code>CVE-2026-136270</code>).
+        </p>
+
+        <h2 id="checklist">4. Practical testing &amp; hardening checklist</h2>
+        <ul>
+          <li><strong>Patch &amp; reboot glibc:</strong> verify installed distro package versions against <code>USN-9730-1</code> (Ubuntu 22.04 <code>2.35-0ubuntu3.19</code>, 24.04 <code>2.39-0ubuntu8.13</code>, 26.04 <code>2.43-2ubuntu2.8</code>), <code>DLA-4975-1</code> (Debian 12 <code>2.36-9+deb12u15</code>), <code>DSA-6693-1</code> (Debian 13 <code>2.41-12+deb13u6</code>), and <code>RHSA-2026:110773/110819/110775</code>. Reboot so running services drop the old shared library.</li>
+          <li><strong>Strip setuid in agent sandboxes:</strong> drop unnecessary setuid binaries and language packs from AI agent and CI containers; prefer minimal/distroless or musl base images where practical.</li>
+          <li><strong>Update iOS/iPadOS fleets:</strong> push 27.3.1+ immediately to close the active <code>d0wnp0ur</code> chain.</li>
+          <li><strong>Seed two tenants in LLM pentests:</strong> verify request traces, debug logs, RAG indices, and caches enforce tenant ownership on every ID lookup (<code>CVE-2026-54602</code> pattern).</li>
+          <li><strong>Pair automated scans with human validation:</strong> combine continuous red-teaming suites (such as <code>PyRIT v1.3.0</code>, Promptfoo, or automated pentesting platforms) with manual exploitation checks to filter noise and prove real blast radius.</li>
+        </ul>
+
+        <h2 id="sources">Primary sources</h2>
+        <ul>
+          <li><a href="https://www.iverify.com/blog/attackers-build-d0wnp0ur-ios-27-exploit-kit" target="_blank" rel="noopener noreferrer">iVerify &mdash; d0wnp0ur: Attackers Build an iOS 27 Exploit Kit Live</a></li>
+          <li><a href="https://blog.report-uri.com/discovering-d0wnp0ur-a-new-ios-27-exploit-kit-in-the-wild/" target="_blank" rel="noopener noreferrer">Report URI &mdash; Discovering d0wnp0ur</a></li>
+          <li><a href="https://hol.org/blog/glibc-output-charset-local-root-cve-2026-136270" target="_blank" rel="noopener noreferrer">HOL &mdash; GNU glibc CVE-2026-136270 (GLIBC-SA-2026-0033)</a></li>
+          <li><a href="https://www.bleepingcomputer.com/news/linux/26-year-old-linux-glibc-flaw-gives-hackers-root-on-most-distros/" target="_blank" rel="noopener noreferrer">BleepingComputer &mdash; 26-year-old Linux glibc flaw</a></li>
+          <li><a href="https://www.acronis.com/en/tru/posts/cinnabar-starling-part-2-inside-an-ai-assisted-vulnerability-exploitation-pipeline/" target="_blank" rel="noopener noreferrer">Acronis TRU &mdash; Cinnabar Starling Part 2 (AnyPoC pipeline)</a></li>
+          <li><a href="https://lava.security/blog/ansible-galaxy-zero-day-breach" target="_blank" rel="noopener noreferrer">LAVA Security &mdash; Ansible Galaxy Zero-Day Breach</a></li>
+          <li><a href="https://www.fencer.dev/blog/llm-penetration-testing" target="_blank" rel="noopener noreferrer">Fencer &mdash; LLM penetration testing: what to scope before launch</a></li>
+          <li><a href="https://www.promptfoo.dev/docs/red-team/" target="_blank" rel="noopener noreferrer">Promptfoo &mdash; Open-source LLM red teaming guide</a></li>
+          <li><a href="https://pypi.org/project/pyrit/" target="_blank" rel="noopener noreferrer">PyPI &mdash; PyRIT v1.3.0</a></li>
+        </ul>
+
+      </article>
+
+      <aside class="post-sidebar">
+        <div class="sidebar-card">
+          <h4>Related tools</h4>
+          <p class="muted" style="font-size:.82rem">
+            Links below come from <code>links.json</code>. Affiliate links are marked when active.
+          </p>
+          <p style="margin-top:10px">
+            <a class="btn primary" style="width:100%;justify-content:center" data-tool="hol-guard" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">HOL Guard ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" data-tool="turbopentest" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer">TurboPentest ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" data-tool="jikida" href="https://jikida.io" target="_blank" rel="noopener noreferrer">Jikida.io ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" href="../scanner.html">Run MCP Config Scanner</a>
+          </p>
+        </div>
+        <div class="sidebar-card">
+          <h4>On this page</h4>
+          <ul>
+            <li><a href="#tl-dr">TL;DR</a></li>
+            <li><a href="#matrix">1. Key disclosures</a></li>
+            <li><a href="#glibc">2. glibc CVE-2026-136270</a></li>
+            <li><a href="#anypoc">3. Dual-model PoC pipelines</a></li>
+            <li><a href="#checklist">4. Hardening checklist</a></li>
+            <li><a href="#sources">Primary sources</a></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../scanner.html">MCP config scanner</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026 – Jan 2027</h4>
+        <ul>
+          <li><a href="./2027-01-01-offensive-security-d0wnp0ur-glibc-anypoc.html">d0wnp0ur, glibc &amp; AnyPoC</a></li>
+          <li><a href="./2026-12-31-cicd-supply-chain-mcp-kit-adalflow.html">CI/CD supply chain &amp; fake mcp-kit</a></li>
+          <li><a href="./2026-12-30-cloud-iam-k8s-agentmesh-zero-trust.html">Cloud IAM, GKE &amp; Agent Mesh</a></li>
+          <li><a href="./2026-12-29-auth-bypass-wave-halopsa-sonicwall-uitars.html">Dec 28 auth-bypass wave</a></li>
+          <li><a href="./2026-12-28-agentic-flow-cve-masif-mcp-error-leaks.html">Agentic-Flow, stderr leaks &amp; MASIF</a></li>
+          <li><a href="./2026-12-27-nsa-pqc-tls13-migration-checklist.html">NSA Dec 2026 PQC &amp; TLS 1.3</a></li>
+          <li><a href="./mcp-security-cves-dec-2026.html">MCP CVE week: rebinding, SSRF</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2027</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2027-01-01</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>
