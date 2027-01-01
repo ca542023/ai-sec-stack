@@ -2,9 +2,15 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://ca542023.github.io/ai-sec-stack/</loc>
-    <lastmod>2027-01-01</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://ca542023.github.io/ai-sec-stack/posts/2027-01-02-email-dns-rpki-and-artex-sandbox-escapes.html</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://ca542023.github.io/ai-sec-stack/posts/2027-01-01-offensive-security-d0wnp0ur-glibc-anypoc.html</loc>

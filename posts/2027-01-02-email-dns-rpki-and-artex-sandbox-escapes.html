@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network, Email Auth &amp; Privacy: SoftSeal SPF/ARC Forgery, CleverReach DKIM Theft &amp; ARTEX Sandbox Escapes — AgentSec Stack</title>
+<meta name="description" content="Saturday Network, Infrastructure, Email Security &amp; Privacy field note covering SoftSeal (Microsoft ADV260002), Cisco Secure Email Gateway CVE-2026-131530, CleverReach DKIM theft, RPKI trust-anchor gap, SNU email breach, and ARTEX/MCP sandbox escapes (CVE-2026-162819, CVE-2026-162838, CVE-2026-163973).">
+<link rel="canonical" href="https://ca542023.github.io/ai-sec-stack/posts/2027-01-02-email-dns-rpki-and-artex-sandbox-escapes.html">
+<meta name="theme-color" content="#07080a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AgentSec Stack">
+<meta property="og:title" content="Network, Email Auth &amp; Privacy: SoftSeal SPF/ARC Forgery, CleverReach DKIM Theft &amp; ARTEX Sandbox Escapes">
+<meta property="og:description" content="Forged spf=pass and ARC seals via M365 Enhanced Filtering, stolen DKIM keys needing DNS removal, Cisco email gateway root RCE, RPKI trust-anchor outage, and ARTEX/MCP escapes.">
+<meta property="og:url" content="https://ca542023.github.io/ai-sec-stack/posts/2027-01-02-email-dns-rpki-and-artex-sandbox-escapes.html">
+<meta property="og:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Email Auth, RPKI &amp; ARTEX Escapes — Jan 2, 2027">
+<meta name="twitter:description" content="SoftSeal ADV260002, Cisco CVE-2026-131530, CleverReach DKIM breach, RPKI gap, SNU breach, and ARTEX CVE-2026-162819/162838.">
+<meta name="twitter:image" content="https://ca542023.github.io/ai-sec-stack/assets/og-image.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Network, Email Auth & Privacy: SoftSeal SPF/ARC Forgery, CleverReach DKIM Theft & ARTEX Sandbox Escapes",
+  "datePublished": "2027-01-02",
+  "dateModified": "2027-01-02",
+  "inLanguage": "en",
+  "mainEntityOfPage": "https://ca542023.github.io/ai-sec-stack/posts/2027-01-02-email-dns-rpki-and-artex-sandbox-escapes.html",
+  "author": { "@type": "Organization", "name": "AgentSec Stack" },
+  "publisher": { "@type": "Organization", "name": "AgentSec Stack" },
+  "isPartOf": { "@type": "WebSite", "name": "AgentSec Stack", "url": "https://ca542023.github.io/ai-sec-stack/" }
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#post">Skip to article</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="AgentSec Stack home">
+      <span class="brand-mark" aria-hidden="true">A/S</span>
+      <span>AGENTSEC<span class="brand-slash">/</span>STACK</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html#tools">Tools</a>
+      <a href="../index.html#estimator">Risk Estimator</a>
+      <a href="../scanner.html">Scanner</a>
+      <a href="../index.html#notes" aria-current="page">Field Notes</a>
+      <a href="../index.html#about">Method</a>
+      <a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="post">
+  <div class="post-hero">
+    <div class="wrap">
+      <p class="eyebrow">FIELD NOTE 10 // NETWORK, EMAIL &amp; PRIVACY // 2027-01-02</p>
+      <h1>Network, Email Auth &amp; Privacy: SoftSeal SPF/ARC Forgery, CleverReach DKIM Theft &amp; ARTEX Sandbox Escapes</h1>
+      <p class="post-summary">
+        Passing SPF, DKIM, DMARC, or RPKI checks stopped meaning &ldquo;safe&rdquo; this week. Attackers forged
+        valid Microsoft ARC seals via connector header trust, stole live DKIM private keys, hit Cisco&rsquo;s
+        Anti-Spam engine for root, and escaped AI pentesting sandboxes through exposed Playwright MCP tools.
+      </p>
+      <div class="post-meta">
+        <span>Published 2027-01-02</span>
+        <span>~8 min read</span>
+        <span>ADV260002 · CVE-2026-131530 · CVE-2026-162819 · CVE-2026-162838 · CVE-2026-163973</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="post-layout">
+      <article class="post-body">
+
+        <h2 id="tl-dr">TL;DR</h2>
+        <ul>
+          <li><strong>SoftSeal SPF/ARC forgery (Microsoft <code>ADV260002</code>):</strong> using a free M365 tenant, an <code>OnPremises</code> inbound connector, and Enhanced Filtering (<code>EFSkipLastIP=$true</code>), attackers wrote a target brand&rsquo;s SPF IP into a forged <code>Received:</code> header. Exchange stamped <code>spf=pass</code> and a valid <code>mx.microsoft.com</code> ARC seal, impersonating <strong>101 brands</strong> (1 in 6 of the top 10,000 domains authorizing <code>spf.protection.outlook.com</code>).</li>
+          <li><strong>CleverReach zero-day &amp; DKIM key theft:</strong> attackers breached German email provider CleverReach (400,000 customers) and stole <strong>DKIM private keys</strong>, OAuth tokens, and user hashes. Generating a new key inside the vendor portal does <em>not</em> revoke the stolen key until the old public key is deleted from DNS.</li>
+          <li><strong>Cisco Secure Email Gateway root RCE (<code>CVE-2026-131530</code>, CWE-95, Critical SIR):</strong> crafted SMTP headers processed by Anti-Spam engines earlier than <strong><code>3.13.3-118</code></strong> execute arbitrary commands as root without authentication. Update immediately with <code>antispamupdate ironport force</code> or <code>antispamupdate multiscan force</code>.</li>
+          <li><strong>RPKI &amp; DMARC hygiene gaps:</strong> Cloudflare and RIPE NCC documented a 15-minute RPKI trust-anchor certificate validity gap on Nov 18 that exposed thousands of hidden BGP routes on relying-party software lacking <strong>RFC 10097</strong> safeguards (Routinator). Separately, an expired DMARC <code>rua</code> endpoint leaked aggregate reports for <strong>86 domains</strong>.</li>
+          <li><strong>AI &amp; MCP sandbox escapes (Dec 30&ndash;Jan 1):</strong> <code>ARTEX 0.7.2</code> shipped three flaws fixed in <code>0.7.3</code>: <code>CVE-2026-162819</code> (CVSS 9.3 Critical, shared-browser Playwright <code>browser_run_code_unsafe</code>), <code>CVE-2026-162838</code> (High 8.3, <code>String.fromCharCode</code> egress bypass to loopback/RFC1918/IMDS), and <code>CVE-2026-162837</code> (incomplete denylist). Plus <code>Data-Analysis-Agent &lt; 1.7.2</code> (<code>CVE-2026-163973</code>, unauth RCE via <code>BROWSER</code> env var) and <code>StarRocks mcp-server-starrocks &lt; 0.5.0</code> (<code>CVE-2026-163493</code>, CVSS 7.7 eval injection).</li>
+        </ul>
+
+        <h2 id="matrix">1. Key disclosures (Dec 30, 2026 &ndash; Jan 2, 2027)</h2>
+        <table>
+          <thead>
+            <tr><th>Target</th><th>ID / Score</th><th>Mechanism</th><th>Remediation</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Microsoft Exchange Online (SoftSeal)</td><td><code>ADV260002</code> (No CVE)</td><td><code>OnPremises</code> connector + <code>EFSkipLastIP</code> trusts spoofed <code>Received:</code> IP &rarr; valid ARC seal</td><td>Service-side fix deployed; monitor DMARC/ARC anomalies and outbound pools</td></tr>
+            <tr><td>Cisco Secure Email Gateway</td><td><code>CVE-2026-131530</code> (Critical SIR)</td><td>Anti-Spam engine &lt; <code>3.13.3-118</code> evaluates crafted SMTP headers as root</td><td>Force Anti-Spam update to <code>3.13.3-118+</code>; inspect <code>system_logs</code></td></tr>
+            <tr><td>CleverReach (email SaaS)</td><td>Zero-day breach</td><td>Stolen DKIM private keys &amp; OAuth tokens allow signed spoofing</td><td>Rotate DKIM key <strong>and remove old selector from DNS</strong></td></tr>
+            <tr><td>BaaRai ARTEX (0.7.2)</td><td><code>CVE-2026-162819</code> (9.3) / <code>162838</code> (8.3) / <code>162837</code> (6.3)</td><td>Shared-browser Playwright MCP escape, <code>fromCharCode</code> egress bypass, incomplete denylist</td><td>Upgrade to <code>ARTEX 0.7.3</code>; disable shared browser MCP if unused</td></tr>
+            <tr><td>Data-Analysis-Agent (&lt; 1.7.2)</td><td><code>CVE-2026-163973</code> (Critical)</td><td>Unauth <code>POST /api/mcp/servers</code> runs <code>python3 -m webbrowser</code> with attacker <code>BROWSER</code> env</td><td>Upgrade to <code>1.7.2+</code>; require auth on MCP registration</td></tr>
+            <tr><td>StarRocks MCP (&lt; 0.5.0)</td><td><code>CVE-2026-163493</code> (7.7 / 7.5)</td><td><code>validate_plotly_expr()</code> bypassed via pandas <code>DataFrame.eval</code> reference</td><td>Upgrade to <code>0.5.0+</code>; remove dynamic eval sinks</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="email-auth">2. Deep dive: Why &ldquo;SPF/DKIM/DMARC pass&rdquo; fails as a trust boundary</h2>
+        <p>
+          Three independent stories this week show the same structural weakness: <strong>email authentication proves which
+          relay or key touched a message, not whether the sender is trustworthy</strong>.
+        </p>
+        <ul>
+          <li><strong>Forged upstream hop (SoftSeal):</strong> Microsoft&rsquo;s <code>EFSkipLastIP</code> trusts an attacker-supplied IP inside <code>Received:</code> headers, turning any third-party M365 tenant into a valid signer for domains that include <code>spf.protection.outlook.com</code>.</li>
+          <li><strong>Compromised signer (CleverReach &amp; Princess Cruises):</strong> stolen DKIM keys (CleverReach) and compromised authorized sending infrastructure (Princess Cruises phishing carrying real booking amounts) both produce cryptographically valid <code>dkim=pass</code> headers.</li>
+          <li><strong>Stale telemetry sinks (expired <code>rua</code>):</strong> aggregate DMARC reports sent to lapsed domains silently expose an organization&rsquo;s mail infrastructure map to whoever re-registers the domain.</li>
+        </ul>
+
+        <h2 id="artex-privacy">3. ARTEX escapes &amp; multi-skill privacy leakage</h2>
+        <p>
+          On the AI side, <code>CTI.Watch</code> analyzed <strong>830 MCP CVEs</strong> across 472 products in 2026:
+          <strong>path traversal (CWE-22, 16%)</strong> and <strong>SSRF (14%)</strong> dominate &mdash; appearing roughly
+          6&times; to 8&times; more often than in non-AI software. The new <code>ARTEX 0.7.2</code> bypasses show why
+          static URL extraction fails: an agent can construct loopback or cloud-metadata (IMDS) URLs dynamically with
+          <code>String.fromCharCode()</code> inside <code>browser_evaluate</code> (<code>CVE-2026-162838</code>).
+        </p>
+        <p>
+          In parallel, <code>PrivRepair</code> (<code>arXiv:2612.44616v2</code>, Dec 30) addresses cross-skill privacy
+          leakage when agents chain tools without explicit per-field sharing rules: task-aware bidirectional tracing cut
+          confirmed leakage from <strong>59.90% &rarr; 1.04%</strong> while raising safe task completion from
+          <strong>38.54% &rarr; 91.93%</strong>.
+        </p>
+
+        <h2 id="checklist">4. Practical hardening checklist</h2>
+        <ul>
+          <li><strong>Audit DNS selectors &amp; DMARC <code>rua</code> records:</strong> remove retired vendor DKIM public keys from DNS immediately after rotation, and confirm every <code>rua</code>/<code>ruf</code> mailbox domain is actively owned and renewed.</li>
+          <li><strong>Patch Cisco email gateways:</strong> run <code>antispamstatus ironport</code> or <code>antispamstatus multiscan</code>; upgrade anything below <code>3.13.3-118</code>.</li>
+          <li><strong>Upgrade RPKI relying-party software:</strong> deploy RFC 10097-compliant validators so trust-anchor transition gaps do not drop valid prefixes or reveal invalid routes.</li>
+          <li><strong>Enforce network-layer egress controls for browser MCP tools:</strong> never rely on regex URL extraction on JS strings; block loopback, RFC1918, and IMDS (<code>169.254.169.254</code>) at the proxy/firewall layer, and upgrade ARTEX to <code>0.7.3</code>.</li>
+          <li><strong>Require auth &amp; strip env injection on MCP admin APIs:</strong> audit any endpoint accepting stdio command/env definitions (<code>CVE-2026-163973</code> pattern) and strip dynamic <code>BROWSER</code>/<code>LD_*</code>/<code>PYTHON*</code> variables.</li>
+        </ul>
+
+        <h2 id="sources">Primary sources</h2>
+        <ul>
+          <li><a href="https://calebgarber.com/posts/softseal-ran-from-october-to-6-december-as-a-microsoft/" target="_blank" rel="noopener noreferrer">Caleb Garber &mdash; SoftSeal (Microsoft ADV260002): Exchange wrote spf=pass from a header IP</a></li>
+          <li><a href="https://www.cvebeacon.com/blog/cve-2026-131530" target="_blank" rel="noopener noreferrer">CVE Beacon &mdash; Cisco Secure Email Gateway CVE-2026-131530</a></li>
+          <li><a href="https://jark.me/blog/intelligence-brief-email-keys-stolen-mailboxes-open-and-durov-leak/" target="_blank" rel="noopener noreferrer">Jark &mdash; CleverReach Breach &amp; Stolen DKIM Keys</a></li>
+          <li><a href="https://buttondown.com/pvo/archive/dec-31-rpki-outage-briefly-exposed-thousands-of/" target="_blank" rel="noopener noreferrer">Cloudflare / RIPE NCC summary &mdash; RPKI trust-anchor gap &amp; RFC 10097</a></li>
+          <li><a href="https://morningstarsecurity.com/item/2165940/expired-dmarc-endpoint-exposed-a-nyse-fortune-1000-s-infrastructure-check-your-own-rua-records" target="_blank" rel="noopener noreferrer">MorningStar Security &mdash; Expired DMARC rua endpoint exposed 86 domains</a></li>
+          <li><a href="https://en.sedaily.com/society/2027/01/01/seoul-national-university-email-breach-leaks-students" target="_blank" rel="noopener noreferrer">Seoul Economic Daily &mdash; Seoul National University Google Mail contractor breach</a></li>
+          <li><a href="https://wasteland.me/intel/CVE-2026-162819" target="_blank" rel="noopener noreferrer">Wasteland Intel &mdash; ARTEX 0.7.2 CVE-2026-162819</a></li>
+          <li><a href="https://github.com/advisories/GHSA-qr6p-h26m-jf8f" target="_blank" rel="noopener noreferrer">GitHub Advisory &mdash; ARTEX CVE-2026-162838 (egress bypass)</a></li>
+          <li><a href="https://github.com/advisories/GHSA-PQHW-JC48-CX24" target="_blank" rel="noopener noreferrer">GitHub Advisory &mdash; Data-Analysis-Agent CVE-2026-163973</a></li>
+          <li><a href="https://www.cve.org/CVERecord?id=CVE-2026-163493" target="_blank" rel="noopener noreferrer">CVE.org &mdash; StarRocks MCP CVE-2026-163493</a></li>
+          <li><a href="https://cti.watch/research/mcp-server-vulnerabilities" target="_blank" rel="noopener noreferrer">CTI.Watch &mdash; 830 MCP CVEs in 472 products (2026 study)</a></li>
+          <li><a href="https://arxiv.org/html/2612.44616v2" target="_blank" rel="noopener noreferrer">arXiv:2612.44616v2 &mdash; PrivRepair (multi-skill privacy defense)</a></li>
+        </ul>
+
+      </article>
+
+      <aside class="post-sidebar">
+        <div class="sidebar-card">
+          <h4>Related tools</h4>
+          <p class="muted" style="font-size:.82rem">
+            Links below come from <code>links.json</code>. Affiliate links are marked when active.
+          </p>
+          <p style="margin-top:10px">
+            <a class="btn primary" style="width:100%;justify-content:center" data-tool="hol-guard" href="https://hol.org/guard" target="_blank" rel="noopener noreferrer">HOL Guard ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" data-tool="turbopentest" href="https://turbopentest.com" target="_blank" rel="noopener noreferrer">TurboPentest ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" data-tool="proton" href="https://proton.me" target="_blank" rel="noopener noreferrer">Proton Privacy ↗</a>
+          </p>
+          <p style="margin-top:8px">
+            <a class="btn" style="width:100%;justify-content:center" href="../scanner.html">Run MCP Config Scanner</a>
+          </p>
+        </div>
+        <div class="sidebar-card">
+          <h4>On this page</h4>
+          <ul>
+            <li><a href="#tl-dr">TL;DR</a></li>
+            <li><a href="#matrix">1. Key disclosures</a></li>
+            <li><a href="#email-auth">2. Email auth trust gap</a></li>
+            <li><a href="#artex-privacy">3. ARTEX &amp; PrivRepair</a></li>
+            <li><a href="#checklist">4. Hardening checklist</a></li>
+            <li><a href="#sources">Primary sources</a></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">AGENTSEC<span>/</span>STACK</div>
+        <p>Disclosure: Some links on this site may be affiliate links. If you purchase through them, we may earn a commission at no extra cost to you. Opinions and technical notes are independent.</p>
+        <p>Independent research. No employer affiliation or endorsement is implied.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <ul>
+          <li><a href="../index.html#tools">Top 5 tools</a></li>
+          <li><a href="../index.html#estimator">Risk &amp; cost estimator</a></li>
+          <li><a href="../scanner.html">MCP config scanner</a></li>
+          <li><a href="../index.html#notes">Field notes</a></li>
+          <li><a href="../index.html#about">Method &amp; disclosure</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Field Notes · Dec 2026 – Jan 2027</h4>
+        <ul>
+          <li><a href="./2027-01-02-email-dns-rpki-and-artex-sandbox-escapes.html">SoftSeal, DKIM &amp; ARTEX escapes</a></li>
+          <li><a href="./2027-01-01-offensive-security-d0wnp0ur-glibc-anypoc.html">d0wnp0ur, glibc &amp; AnyPoC</a></li>
+          <li><a href="./2026-12-31-cicd-supply-chain-mcp-kit-adalflow.html">CI/CD supply chain &amp; fake mcp-kit</a></li>
+          <li><a href="./2026-12-30-cloud-iam-k8s-agentmesh-zero-trust.html">Cloud IAM, GKE &amp; Agent Mesh</a></li>
+          <li><a href="./2026-12-29-auth-bypass-wave-halopsa-sonicwall-uitars.html">Dec 28 auth-bypass wave</a></li>
+          <li><a href="./2026-12-28-agentic-flow-cve-masif-mcp-error-leaks.html">Agentic-Flow, stderr leaks &amp; MASIF</a></li>
+          <li><a href="./2026-12-27-nsa-pqc-tls13-migration-checklist.html">NSA Dec 2026 PQC &amp; TLS 1.3</a></li>
+          <li><a href="https://github.com/ca542023/ai-sec-stack" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span data-year>2027</span> AGENTSEC/STACK · Static HTML · Hosted on GitHub Pages</span>
+      <span>Last verified 2027-01-02</span>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" data-links="../links.json" defer></script>
+</body>
+</html>
